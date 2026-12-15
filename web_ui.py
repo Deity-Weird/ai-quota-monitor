@@ -83,6 +83,9 @@ SWP_NOACTIVATE = 0x0010
 SWP_SHOWWINDOW = 0x0040
 SWP_HIDEWINDOW = 0x0080
 SWP_FRAMECHANGED = 0x0020
+SW_HIDE = 0
+SW_SHOWNOACTIVATE = 4
+SW_SHOW = 5
 
 DWMWA_WINDOW_CORNER_PREFERENCE = 33
 DWMWA_BORDER_COLOR = 34
@@ -498,26 +501,36 @@ class QuotaWebApp:
         self._visible = True
         if not self._hwnd:
             return
-        # Ensure window is never stuck off-screen when explicitly shown
+        user32 = ctypes.windll.user32
+        # If explicitly activated (Alt+Q / tray), untuck and clamp inside monitor work area
         if activate:
             self._edge_tucked = False
+            self._edge_outside_ticks = 0
             wx, wy, ww, wh = _get_window_rect(self._hwnd)
             ml, mt, mr, mb = _get_monitor_work_area(self._hwnd)
             cx = max(ml, min(mr - ww, wx))
             cy = max(mt, min(mb - wh, wy))
             if (cx, cy) != (wx, wy):
-                ctypes.windll.user32.SetWindowPos(self._hwnd, 0, cx, cy, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | 0x0004)
+                user32.SetWindowPos(self._hwnd, 0, cx, cy, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | 0x0004)
                 self._last_known_pos = (cx, cy)
-        flags = SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW | (0 if activate else SWP_NOACTIVATE)
+        else:
+            # When auto-showing on returning to Desktop/AI app, briefly untuck so user sees it immediately
+            if self._edge_tucked and self._docked_edge:
+                self._untuck_from_edge(animate=False)
+                self._edge_outside_ticks = 0
+
+        # ShowWindowAsync is safe to call from the background thread that doesn't own the HWND
+        user32.ShowWindowAsync(self._hwnd, SW_SHOW if activate else SW_SHOWNOACTIVATE)
         insert_after = HWND_TOPMOST if self.cfg.always_on_top else HWND_NOTOPMOST
-        ctypes.windll.user32.SetWindowPos(self._hwnd, insert_after, 0, 0, 0, 0, flags)
+        flags = SWP_NOMOVE | SWP_NOSIZE | (0 if activate else SWP_NOACTIVATE) | SWP_SHOWWINDOW
+        user32.SetWindowPos(self._hwnd, insert_after, 0, 0, 0, 0, flags)
 
     def hide_window(self, manual: bool = True) -> None:
         if manual:
             self._manual_hidden = True
         self._visible = False
         if self._hwnd:
-            ctypes.windll.user32.SetWindowPos(self._hwnd, 0, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_HIDEWINDOW)
+            ctypes.windll.user32.ShowWindowAsync(self._hwnd, SW_HIDE)
 
     def toggle_window(self) -> None:
         if self._visible:
