@@ -64,7 +64,8 @@ FOREGROUND_TARGET_EXES = {
     "chatgpt.exe",
     "codex.exe",
 }
-DESKTOP_WINDOW_CLASSES = {"progman", "workerw"}
+DESKTOP_WINDOW_CLASSES = {"progman", "workerw", "shell_traywnd", "shell_secondarytraywnd"}
+GA_ROOT = 2
 
 # Win32 constants
 PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
@@ -144,25 +145,27 @@ def _get_window_rect(hwnd: int) -> Tuple[int, int, int, int]:
     return 0, 0, 360, 480
 
 
-def _get_foreground_app_info() -> Tuple[int, str, str, str]:
+def _get_foreground_app_info() -> Tuple[int, int, str, str, str]:
+    """Return (root_hwnd, pid, exe_basename_lower, window_title_lower, class_name_lower)."""
     if sys.platform != "win32":
-        return 0, "", "", ""
+        return 0, 0, "", "", ""
     try:
         user32 = ctypes.windll.user32
         kernel32 = ctypes.windll.kernel32
         hwnd = user32.GetForegroundWindow()
         if not hwnd:
-            return 0, "", "", ""
+            return 0, 0, "", "", ""
+        root_hwnd = int(user32.GetAncestor(hwnd, GA_ROOT) or hwnd)
         pid = wintypes.DWORD(0)
-        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        user32.GetWindowThreadProcessId(root_hwnd, ctypes.byref(pid))
         pid_val = int(pid.value)
 
         title_buf = ctypes.create_unicode_buffer(256)
-        user32.GetWindowTextW(hwnd, title_buf, 256)
+        user32.GetWindowTextW(root_hwnd, title_buf, 256)
         title = title_buf.value.lower()
 
         cls_buf = ctypes.create_unicode_buffer(128)
-        user32.GetClassNameW(hwnd, cls_buf, 128)
+        user32.GetClassNameW(root_hwnd, cls_buf, 128)
         cls_name = cls_buf.value.lower()
 
         exe_name = ""
@@ -175,9 +178,9 @@ def _get_foreground_app_info() -> Tuple[int, str, str, str]:
                     exe_name = os.path.basename(path_buf.value).lower()
             finally:
                 kernel32.CloseHandle(hproc)
-        return pid_val, exe_name, title, cls_name
+        return root_hwnd, pid_val, exe_name, title, cls_name
     except Exception:
-        return 0, "", "", ""
+        return 0, 0, "", "", ""
 
 
 def _find_own_hwnd(title: str) -> int:
@@ -186,15 +189,15 @@ def _find_own_hwnd(title: str) -> int:
     return int(ctypes.windll.user32.FindWindowW(None, title) or 0)
 
 
-def _apply_win11_rounded(hwnd: int) -> None:
+def _apply_win11_rounded(hwnd: int, light: bool = True) -> None:
     if sys.platform != "win32" or not hwnd:
         return
     try:
         dwm = ctypes.windll.dwmapi
         pref = ctypes.c_int(DWMWCP_ROUND)
         dwm.DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ctypes.byref(pref), ctypes.sizeof(pref))
-        # Subtle slate border (#242D42 in COLORREF BGR)
-        border = ctypes.c_uint(0x00422D24)
+        # Subtle border (light: #E2E8F0 -> BGR 0x00F0E8E2, dark: #242D42 -> BGR 0x00422D24)
+        border = ctypes.c_uint(0x00F0E8E2 if light else 0x00422D24)
         dwm.DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, ctypes.byref(border), ctypes.sizeof(border))
     except Exception:
         pass
@@ -294,9 +297,17 @@ class QuotaWebApp:
         self._push_state()
         return {"compact_mode": self.cfg.compact_mode}
 
+    def toggle_theme(self) -> dict:
+        self.cfg.theme = "dark" if self.cfg.theme == "light" else "light"
+        save_config(self.cfg)
+        _apply_win11_rounded(self._hwnd, light=(self.cfg.theme == "light"))
+        self._push_state()
+        return {"theme": self.cfg.theme}
+
     def toggle_topmost(self) -> dict:
         self.cfg.always_on_top = not self.cfg.always_on_top
         save_config(self.cfg)
+        _apply_win11_rounded(self._hwnd, light=(self.cfg.theme == "light"))
         _apply_window_styles(self._hwnd, self.cfg.opacity, self.cfg.click_through, self.cfg.always_on_top)
         self._push_state()
         return {"always_on_top": self.cfg.always_on_top}
@@ -304,6 +315,7 @@ class QuotaWebApp:
     def toggle_click_through(self) -> dict:
         self.cfg.click_through = not self.cfg.click_through
         save_config(self.cfg)
+        _apply_win11_rounded(self._hwnd, light=(self.cfg.theme == "light"))
         _apply_window_styles(self._hwnd, self.cfg.opacity, self.cfg.click_through, self.cfg.always_on_top)
         self._push_state()
         if self._tray_icon:
@@ -351,6 +363,7 @@ class QuotaWebApp:
         if not self.cfg.edge_auto_hide and self._edge_tucked:
             self._untuck_from_edge(animate=True)
             self._docked_edge = None
+        _apply_win11_rounded(self._hwnd, light=(self.cfg.theme == "light"))
         _apply_window_styles(self._hwnd, self.cfg.opacity, self.cfg.click_through, self.cfg.always_on_top)
         self.trigger_refresh()
         self._push_state()
@@ -467,11 +480,19 @@ class QuotaWebApp:
         self._visible = True
         if not self._hwnd:
             return
+        # Ensure window is never stuck off-screen when explicitly shown
+        if activate:
+            self._edge_tucked = False
+            wx, wy, ww, wh = _get_window_rect(self._hwnd)
+            ml, mt, mr, mb = _get_monitor_work_area(self._hwnd)
+            cx = max(ml, min(mr - ww, wx))
+            cy = max(mt, min(mb - wh, wy))
+            if (cx, cy) != (wx, wy):
+                ctypes.windll.user32.SetWindowPos(self._hwnd, 0, cx, cy, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | 0x0004)
+                self._last_known_pos = (cx, cy)
         flags = SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW | (0 if activate else SWP_NOACTIVATE)
         insert_after = HWND_TOPMOST if self.cfg.always_on_top else HWND_NOTOPMOST
         ctypes.windll.user32.SetWindowPos(self._hwnd, insert_after, 0, 0, 0, 0, flags)
-        if self._edge_tucked and activate:
-            self._untuck_from_edge(animate=True)
 
     def hide_window(self, manual: bool = True) -> None:
         if manual:
@@ -487,8 +508,9 @@ class QuotaWebApp:
             self.show_window(activate=True)
 
     def _is_target_foreground(self) -> bool:
-        pid, exe, title, cls_name = _get_foreground_app_info()
-        if pid == self._own_pid:
+        root_hwnd, pid, exe, title, cls_name = _get_foreground_app_info()
+        # Never hide when our own window (including WebView2 child process) is focused
+        if (self._hwnd and root_hwnd == self._hwnd) or pid == self._own_pid:
             return True
         if exe == "explorer.exe" and cls_name in DESKTOP_WINDOW_CLASSES:
             return True
@@ -500,7 +522,7 @@ class QuotaWebApp:
 
     def _edge_coords(self, tucked: bool, ww: int, wh: int) -> Tuple[int, int]:
         ml, mt, mr, mb = _get_monitor_work_area(self._hwnd)
-        peek = 8
+        peek = 16
         cur_x = self.cfg.window_x if self.cfg.window_x >= ml else mr - ww - 24
         cur_y = self.cfg.window_y if self.cfg.window_y >= mt else mt + 48
         base_x = max(ml, min(mr - ww, cur_x))
@@ -574,7 +596,8 @@ class QuotaWebApp:
                                 self.show_window(activate=False)
                         else:
                             non_target_ticks += 1
-                            if non_target_ticks >= 2 and self._visible:
+                            # 4 ticks (~1.2s) prevents disappearing on brief menus/popups
+                            if non_target_ticks >= 4 and self._visible:
                                 self.hide_window(manual=False)
 
                 # 3. Track user drag end & QQ-style edge dock (~90ms)
@@ -690,8 +713,9 @@ class QuotaWebApp:
             time.sleep(0.08)
 
         if self._hwnd:
-            _apply_win11_rounded(self._hwnd)
-            _apply_window_styles(self._hwnd, self.cfg.opacity, self.cfg.click_through, self.cfg.always_on_top)
+            _apply_win11_rounded(self._hwnd, light=(self.cfg.theme == "light"))
+            _apply_win11_rounded(self._hwnd, light=(self.cfg.theme == "light"))
+        _apply_window_styles(self._hwnd, self.cfg.opacity, self.cfg.click_through, self.cfg.always_on_top)
             wx, wy, ww, _ = _get_window_rect(self._hwnd)
             ml, mt, mr, _ = _get_monitor_work_area(self._hwnd)
             self._last_known_pos = (wx, wy)
@@ -752,6 +776,6 @@ class QuotaWebApp:
             easy_drag=False,
             on_top=self.cfg.always_on_top,
             resizable=False,
-            background_color="#090C14",
+            background_color="#FFFFFF" if self.cfg.theme == "light" else "#090C14",
         )
         webview.start(func=self._on_window_loaded, gui="edgechromium", debug=False)

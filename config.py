@@ -51,7 +51,8 @@ class AppConfig:
     auto_hide_by_foreground: bool = True
     edge_auto_hide: bool = True
     click_through: bool = False
-    opacity: float = 0.96
+    theme: str = "light"  # "light" (CC Switch style) | "dark"
+    opacity: float = 0.98
     compact_mode: bool = False
     window_x: int = -1
     window_y: int = -1

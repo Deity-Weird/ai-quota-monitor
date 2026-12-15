@@ -6,23 +6,49 @@
 <title>AI 额度监控</title>
 <style>
   :root {
-    --bg-base: #090C14;
-    --bg-surface: rgba(255, 255, 255, 0.032);
-    --bg-surface-hover: rgba(255, 255, 255, 0.058);
-    --bg-elevated: rgba(17, 23, 38, 0.92);
-    --bg-input: rgba(5, 8, 15, 0.78);
-    --border-subtle: rgba(255, 255, 255, 0.075);
-    --border-strong: rgba(255, 255, 255, 0.14);
+    --bg-base: #FFFFFF;
+    --bg-pill: #F3F4F6;
+    --bg-card: #FFFFFF;
+    --bg-card-active: #EFF6FF;
+    --bg-tile: #F3F4F6;
+    --bg-input: #F8FAFC;
+    --border-subtle: #E5E7EB;
+    --border-active: #60A5FA;
+    --border-strong: #D1D5DB;
+    --text-primary: #111827;
+    --text-secondary: #6B7280;
+    --text-muted: #9CA3AF;
+    --text-link: #2563EB;
+    --brand-blue: #2563EB;
+    --accent-orange: #F97316;
+    --accent-emerald: #10B981;
+    --accent-amber: #F59E0B;
+    --accent-rose: #EF4444;
+    --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04);
+    --shadow-pill: 0 1px 2px rgba(15, 23, 42, 0.05);
+    --track-bg: #E5E7EB;
+    --font-sans: "Microsoft YaHei UI", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: "Cascadia Code", "JetBrains Mono", "Consolas", monospace;
+  }
+
+  body.dark {
+    --bg-base: #0F1420;
+    --bg-pill: #1A2133;
+    --bg-card: #151B2B;
+    --bg-card-active: #192642;
+    --bg-tile: #1E273D;
+    --bg-input: #0B101B;
+    --border-subtle: #252F47;
+    --border-active: #3B82F6;
+    --border-strong: #33415E;
     --text-primary: #F1F5F9;
     --text-secondary: #94A3B8;
     --text-muted: #64748B;
-    --accent-cyan: #38BDF8;
-    --accent-emerald: #10B981;
-    --accent-amber: #F59E0B;
-    --accent-rose: #F43F5E;
-    --accent-violet: #A78BFA;
-    --font-sans: "Microsoft YaHei UI", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
-    --font-mono: "Cascadia Code", "JetBrains Mono", "Consolas", monospace;
+    --text-link: #60A5FA;
+    --brand-blue: #60A5FA;
+    --shadow-card: 0 2px 6px rgba(0, 0, 0, 0.25);
+    --shadow-pill: 0 1px 3px rgba(0, 0, 0, 0.3);
+    --track-bg: #242F48;
   }
 
   * {
@@ -50,27 +76,22 @@
   }
 
   #app {
-    position: relative;
-    background:
-      radial-gradient(240px 140px at 14% 0%, rgba(56, 189, 248, 0.11), transparent 72%),
-      radial-gradient(220px 140px at 88% 4%, rgba(167, 139, 250, 0.09), transparent 72%),
-      linear-gradient(168deg, #0B101C 0%, #090C14 58%, #080B12 100%);
+    background: var(--bg-base);
     border: 1px solid var(--border-subtle);
     min-height: 44px;
     overflow: hidden;
   }
 
-  /* ===== HEADER ===== */
+  /* ===== CC SWITCH STYLE HEADER ===== */
   .header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 11px 13px 10px 14px;
-    background: rgba(255, 255, 255, 0.02);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.055);
+    padding: 12px 14px 10px 16px;
+    gap: 8px;
   }
 
-  .brand {
+  .brand-group {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -79,99 +100,130 @@
     cursor: move;
   }
 
-  .brand-logo {
-    width: 22px;
-    height: 22px;
-    border-radius: 7px;
-    background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(167, 139, 250, 0.22));
-    border: 1px solid rgba(56, 189, 248, 0.35);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    box-shadow: 0 0 12px rgba(56, 189, 248, 0.22);
-    flex-shrink: 0;
-  }
-
   .brand-title {
-    font-size: 13px;
-    font-weight: 700;
-    letter-spacing: 0.2px;
-    color: var(--text-primary);
+    font-size: 16px;
+    font-weight: 800;
+    color: var(--brand-blue);
+    letter-spacing: -0.3px;
     white-space: nowrap;
   }
 
-  .live-dot {
-    width: 6px;
-    height: 6px;
+  .header-mini-btn {
+    width: 24px;
+    height: 24px;
     border-radius: 50%;
-    background: var(--accent-emerald);
-    box-shadow: 0 0 8px var(--accent-emerald);
-    animation: pulse 2.4s ease-in-out infinite;
-    flex-shrink: 0;
-  }
-
-  .hud-tag {
-    font-size: 10px;
-    font-weight: 600;
-    padding: 1px 6px;
-    border-radius: 99px;
-    background: rgba(56, 189, 248, 0.16);
-    color: var(--accent-cyan);
-    border: 1px solid rgba(56, 189, 248, 0.32);
-  }
-
-  @keyframes pulse {
-    0%, 100% { opacity: 1; transform: scale(1); }
-    50% { opacity: 0.45; transform: scale(0.85); }
-  }
-
-  .actions {
-    display: flex;
-    align-items: center;
-    gap: 2px;
-    flex-shrink: 0;
-  }
-
-  .icon-btn {
-    position: relative;
-    width: 26px;
-    height: 26px;
     border: none;
-    border-radius: 7px;
     background: transparent;
     color: var(--text-secondary);
     display: inline-flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    transition: background 0.16s ease, color 0.16s ease, transform 0.12s ease;
+    transition: background 0.15s ease, color 0.15s ease;
   }
 
-  .icon-btn:hover {
-    background: rgba(255, 255, 255, 0.085);
+  .header-mini-btn:hover {
+    background: var(--bg-pill);
     color: var(--text-primary);
   }
 
-  .icon-btn:active {
-    transform: scale(0.92);
+  .header-mini-btn.update-ok {
+    color: var(--accent-emerald);
   }
 
-  .icon-btn.active {
-    color: var(--accent-cyan);
-    background: rgba(56, 189, 248, 0.13);
-  }
-
-  .icon-btn.danger:hover {
-    background: rgba(244, 63, 94, 0.16);
-    color: #FDA4AF;
-  }
-
-  .icon-btn svg {
+  .header-mini-btn svg,
+  .pill-btn svg {
     width: 14px;
     height: 14px;
     stroke: currentColor;
     fill: none;
-    stroke-width: 1.75;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .toolbar-right {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-shrink: 0;
+  }
+
+  .pill-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 3px 4px;
+    border-radius: 99px;
+    background: var(--bg-pill);
+  }
+
+  .pill-btn {
+    width: 26px;
+    height: 26px;
+    border: none;
+    border-radius: 99px;
+    background: transparent;
+    color: var(--text-secondary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .pill-btn:hover {
+    background: var(--bg-card);
+    color: var(--text-primary);
+    box-shadow: var(--shadow-pill);
+  }
+
+  .pill-btn.active {
+    background: var(--bg-card);
+    color: var(--brand-blue);
+    box-shadow: var(--shadow-pill);
+  }
+
+  .pill-btn.danger:hover {
+    background: #FEE2E2;
+    color: #EF4444;
+  }
+
+  body.dark .pill-btn.danger:hover {
+    background: rgba(239, 68, 68, 0.2);
+    color: #FCA5A5;
+  }
+
+  .fab-btn {
+    width: 30px;
+    height: 30px;
+    border: none;
+    border-radius: 50%;
+    background: var(--accent-orange);
+    color: #FFFFFF;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 3px 10px rgba(249, 115, 22, 0.32);
+    transition: transform 0.14s ease, filter 0.14s ease;
+  }
+
+  .fab-btn:hover {
+    filter: brightness(1.06);
+    transform: scale(1.04);
+  }
+
+  .fab-btn:active {
+    transform: scale(0.95);
+  }
+
+  .fab-btn svg {
+    width: 15px;
+    height: 15px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 2.2;
     stroke-linecap: round;
     stroke-linejoin: round;
   }
@@ -185,16 +237,16 @@
     to { transform: rotate(360deg); }
   }
 
-  /* ===== FULL MODE CARDS ===== */
+  /* ===== FULL MODE CARDS (CC SWITCH CLEAN STYLE) ===== */
   .full-shell {
-    width: 356px;
+    width: 404px;
   }
 
   .cards {
-    padding: 10px 11px 6px 11px;
+    padding: 4px 14px 8px 14px;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 10px;
     max-height: 620px;
     overflow-y: auto;
   }
@@ -203,151 +255,188 @@
     width: 4px;
   }
   .cards::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.12);
+    background: var(--border-strong);
     border-radius: 4px;
   }
 
   .card {
-    position: relative;
-    padding: 11px 13px;
-    border-radius: 13px;
-    background: var(--bg-surface);
+    padding: 13px 14px;
+    border-radius: 14px;
+    background: var(--bg-card);
     border: 1px solid var(--border-subtle);
-    transition: background 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
-    overflow: hidden;
+    box-shadow: var(--shadow-card);
+    transition: background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
   }
 
-  .card::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    top: 10px;
-    bottom: 10px;
-    width: 2.5px;
-    border-radius: 0 3px 3px 0;
-    background: var(--card-accent, #38BDF8);
-    opacity: 0.72;
+  .card:hover,
+  .card.selected {
+    background: var(--bg-card-active);
+    border-color: var(--border-active);
+    box-shadow: 0 2px 10px rgba(59, 130, 246, 0.10);
   }
 
-  .card:hover {
-    background: var(--bg-surface-hover);
-    border-color: rgba(255, 255, 255, 0.13);
-  }
-
-  .card-top {
+  .card-row {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 8px;
+    gap: 11px;
   }
 
-  .card-title-wrap {
+  .grip {
+    color: var(--text-muted);
+    opacity: 0.55;
     display: flex;
     align-items: center;
-    gap: 7px;
-    min-width: 0;
-  }
-
-  .provider-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--card-accent, #38BDF8);
-    box-shadow: 0 0 8px var(--card-accent, #38BDF8);
     flex-shrink: 0;
   }
 
+  .logo-tile {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: var(--bg-tile);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .card:hover .logo-tile,
+  .card.selected .logo-tile {
+    background: var(--bg-card);
+  }
+
+  .card-info {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .card-name-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
   .provider-name {
-    font-size: 13.5px;
+    font-size: 14px;
     font-weight: 700;
     color: var(--text-primary);
     white-space: nowrap;
   }
 
   .badge {
-    font-family: var(--font-mono);
-    font-size: 10px;
-    font-weight: 700;
-    padding: 1.5px 6.5px;
+    font-family: var(--font-sans);
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 1px 7px;
     border-radius: 6px;
-    letter-spacing: 0.3px;
-    color: var(--card-accent, #38BDF8);
-    background: color-mix(in srgb, var(--card-accent, #38BDF8) 14%, transparent);
-    border: 1px solid color-mix(in srgb, var(--card-accent, #38BDF8) 26%, transparent);
-  }
-
-  .headline-wrap {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-shrink: 0;
-  }
-
-  .headline {
-    font-family: var(--font-mono);
-    font-size: 16px;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    letter-spacing: -0.3px;
-    color: var(--text-primary);
-  }
-
-  .headline.accent { color: var(--card-accent, #38BDF8); }
-  .headline.warn { color: var(--accent-amber); }
-  .headline.error { color: #FB7185; }
-
-  .sparkline {
-    width: 48px;
-    height: 18px;
-    flex-shrink: 0;
-    opacity: 0.92;
+    background: var(--bg-pill);
+    color: var(--text-secondary);
   }
 
   .subtext {
-    margin-top: 4px;
+    margin-top: 2px;
     font-size: 11.5px;
-    color: var(--text-secondary);
+    color: var(--text-link);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
-  .subtext.error { color: #FDA4AF; }
+  .subtext.muted { color: var(--text-secondary); }
+  .subtext.error { color: var(--accent-rose); }
+
+  /* CC Switch signature outlined status pill */
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 11px;
+    border-radius: 10px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    box-shadow: var(--shadow-pill);
+    flex-shrink: 0;
+    cursor: pointer;
+    transition: border-color 0.15s ease, transform 0.12s ease;
+  }
+
+  .status-pill:hover {
+    border-color: var(--border-strong);
+  }
+
+  .status-pill:active {
+    transform: scale(0.97);
+  }
+
+  .status-val {
+    font-family: var(--font-mono);
+    font-size: 13.5px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-primary);
+  }
+
+  .status-val.ok { color: #059669; }
+  .status-val.balance { color: #2563EB; }
+  .status-val.warn { color: #D97706; }
+  .status-val.error { color: #DC2626; }
+
+  body.dark .status-val.ok { color: #34D399; }
+  body.dark .status-val.balance { color: #60A5FA; }
+  body.dark .status-val.warn { color: #FBBF24; }
+  body.dark .status-val.error { color: #FB7185; }
+
+  .status-pill svg {
+    width: 13px;
+    height: 13px;
+    stroke: var(--text-secondary);
+    fill: none;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
 
   .meta-pills {
     display: flex;
     flex-wrap: wrap;
-    gap: 5px;
-    margin-top: 6px;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+    padding-left: 59px;
   }
 
   .meta-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
     font-family: var(--font-mono);
     font-size: 10.5px;
     padding: 2px 7px;
     border-radius: 6px;
-    background: rgba(255, 255, 255, 0.045);
-    border: 1px solid rgba(255, 255, 255, 0.06);
-    color: #CBD5E1;
+    background: var(--bg-pill);
+    color: var(--text-secondary);
   }
 
   .meta-pill.token {
-    color: #93C5FD;
-    background: rgba(59, 130, 246, 0.11);
-    border-color: rgba(59, 130, 246, 0.22);
+    background: #EFF6FF;
+    color: #1D4ED8;
   }
 
   .meta-pill.spend {
+    background: #FEF3C7;
+    color: #B45309;
+  }
+
+  body.dark .meta-pill.token {
+    background: rgba(59, 130, 246, 0.16);
+    color: #93C5FD;
+  }
+
+  body.dark .meta-pill.spend {
+    background: rgba(245, 158, 11, 0.16);
     color: #FCD34D;
-    background: rgba(245, 158, 11, 0.1);
-    border-color: rgba(245, 158, 11, 0.2);
   }
 
   .bars {
-    margin-top: 8px;
+    margin-top: 9px;
+    padding-left: 59px;
     display: flex;
     flex-direction: column;
     gap: 7px;
@@ -367,68 +456,39 @@
     gap: 6px;
   }
 
-  .bar-label {
-    color: var(--text-secondary);
-  }
-
+  .bar-label { color: var(--text-secondary); }
   .bar-pct {
     font-family: var(--font-mono);
     font-weight: 700;
     font-variant-numeric: tabular-nums;
   }
-
-  .bar-detail {
-    color: var(--text-muted);
-    font-size: 10.5px;
-  }
+  .bar-detail { color: var(--text-muted); font-size: 10.5px; }
 
   .bar-track {
     width: 100%;
-    height: 7px;
+    height: 6px;
     border-radius: 99px;
-    background: rgba(255, 255, 255, 0.075);
+    background: var(--track-bg);
     overflow: hidden;
-    position: relative;
   }
 
   .bar-fill {
     height: 100%;
     border-radius: 99px;
     transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
-    position: relative;
   }
 
-  .bar-fill::after {
-    content: "";
-    position: absolute;
-    inset: 0 0 auto 0;
-    height: 2px;
-    background: rgba(255, 255, 255, 0.28);
-    border-radius: 99px;
-  }
-
-  .bar-fill.ok {
-    background: linear-gradient(90deg, #059669, #10B981, #34D399);
-    box-shadow: 0 0 10px rgba(16, 185, 129, 0.35);
-  }
-
-  .bar-fill.warn {
-    background: linear-gradient(90deg, #D97706, #F59E0B, #FBBF24);
-    box-shadow: 0 0 10px rgba(245, 158, 11, 0.35);
-  }
-
-  .bar-fill.error {
-    background: linear-gradient(90deg, #E11D48, #F43F5E, #FB7185);
-    box-shadow: 0 0 10px rgba(244, 63, 94, 0.4);
-  }
+  .bar-fill.ok { background: linear-gradient(90deg, #10B981, #34D399); }
+  .bar-fill.warn { background: linear-gradient(90deg, #F59E0B, #FBBF24); }
+  .bar-fill.error { background: linear-gradient(90deg, #EF4444, #F87171); }
 
   /* ===== FOOTER ===== */
   .footer {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 6px 14px 10px 14px;
-    font-size: 10.5px;
+    padding: 6px 16px 11px 16px;
+    font-size: 11px;
     color: var(--text-muted);
     font-variant-numeric: tabular-nums;
   }
@@ -441,11 +501,10 @@
 
   .kbd-hint {
     font-family: var(--font-mono);
-    font-size: 9.5px;
-    padding: 1px 5px;
-    border-radius: 4px;
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 10px;
+    padding: 1px 6px;
+    border-radius: 5px;
+    background: var(--bg-pill);
     color: var(--text-secondary);
   }
 
@@ -454,7 +513,7 @@
     display: inline-flex;
     align-items: center;
     height: 44px;
-    padding: 0 8px 0 13px;
+    padding: 0 8px 0 14px;
     gap: 10px;
     white-space: nowrap;
   }
@@ -472,10 +531,17 @@
     gap: 5px;
   }
 
+  .compact-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
   .compact-sep {
     width: 1px;
     height: 14px;
-    background: rgba(255, 255, 255, 0.1);
+    background: var(--border-subtle);
   }
 
   .compact-name {
@@ -491,12 +557,12 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .compact-val.warn { color: var(--accent-amber); }
-  .compact-val.error { color: #FB7185; }
+  .compact-val.warn { color: #D97706; }
+  .compact-val.error { color: #DC2626; }
 
   /* ===== SETTINGS VIEW ===== */
   .settings-shell {
-    width: 428px;
+    width: 440px;
     height: 600px;
     display: flex;
     flex-direction: column;
@@ -506,16 +572,15 @@
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 4px;
-    margin: 10px 14px 8px 14px;
+    margin: 4px 14px 8px 14px;
     padding: 3px;
     border-radius: 10px;
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid var(--border-subtle);
+    background: var(--bg-pill);
   }
 
   .tab-btn {
     border: none;
-    border-radius: 7px;
+    border-radius: 8px;
     padding: 6px 8px;
     background: transparent;
     color: var(--text-secondary);
@@ -527,9 +592,9 @@
   }
 
   .tab-btn.active {
-    background: rgba(56, 189, 248, 0.16);
-    color: #E0F2FE;
-    box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.32);
+    background: var(--bg-card);
+    color: var(--brand-blue);
+    box-shadow: var(--shadow-pill);
   }
 
   .settings-body {
@@ -541,18 +606,13 @@
     gap: 10px;
   }
 
-  .settings-body::-webkit-scrollbar {
-    width: 4px;
-  }
-  .settings-body::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.14);
-    border-radius: 4px;
-  }
+  .settings-body::-webkit-scrollbar { width: 4px; }
+  .settings-body::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 4px; }
 
   .panel {
-    padding: 12px;
+    padding: 12px 13px;
     border-radius: 12px;
-    background: var(--bg-surface);
+    background: var(--bg-card);
     border: 1px solid var(--border-subtle);
     display: flex;
     flex-direction: column;
@@ -560,12 +620,9 @@
   }
 
   .panel-title {
-    font-size: 12px;
+    font-size: 12.5px;
     font-weight: 700;
     color: var(--text-primary);
-    display: flex;
-    align-items: center;
-    gap: 6px;
   }
 
   .wizard-btns {
@@ -575,10 +632,10 @@
   }
 
   .btn {
-    border: 1px solid var(--border-strong);
+    border: 1px solid var(--border-subtle);
     border-radius: 8px;
     padding: 6px 11px;
-    background: rgba(255, 255, 255, 0.05);
+    background: var(--bg-card);
     color: var(--text-primary);
     font-family: var(--font-sans);
     font-size: 11.5px;
@@ -587,110 +644,90 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    transition: all 0.15s ease;
+    transition: all 0.14s ease;
   }
 
-  .btn:hover {
-    background: rgba(255, 255, 255, 0.1);
-    border-color: rgba(255, 255, 255, 0.22);
-  }
+  .btn:hover { background: var(--bg-pill); border-color: var(--border-strong); }
 
   .btn.primary {
-    background: linear-gradient(135deg, #2563EB, #38BDF8);
-    border-color: rgba(56, 189, 248, 0.5);
+    background: #2563EB;
+    border-color: #2563EB;
     color: #FFFFFF;
-    box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);
+  }
+  .btn.primary:hover { background: #1D4ED8; }
+
+  .btn.orange {
+    background: #FFF7ED;
+    border-color: #FDBA74;
+    color: #C2410C;
   }
 
-  .btn.primary:hover {
-    filter: brightness(1.08);
+  .btn.blue {
+    background: #EFF6FF;
+    border-color: #93C5FD;
+    color: #1D4ED8;
   }
 
-  .btn.cyan {
-    background: rgba(56, 189, 248, 0.14);
-    border-color: rgba(56, 189, 248, 0.35);
-    color: #BAE6FD;
+  .btn.green {
+    background: #ECFDF5;
+    border-color: #6EE7B7;
+    color: #047857;
   }
 
-  .btn.emerald {
-    background: rgba(16, 185, 129, 0.14);
-    border-color: rgba(16, 185, 129, 0.35);
-    color: #A7F3D0;
-  }
-
-  .btn.violet {
-    background: rgba(167, 139, 250, 0.14);
-    border-color: rgba(167, 139, 250, 0.35);
-    color: #DDD6FE;
-  }
+  body.dark .btn.blue { background: rgba(59, 130, 246, 0.16); border-color: rgba(59, 130, 246, 0.4); color: #93C5FD; }
+  body.dark .btn.green { background: rgba(16, 185, 129, 0.16); border-color: rgba(16, 185, 129, 0.4); color: #6EE7B7; }
+  body.dark .btn.orange { background: rgba(249, 115, 22, 0.16); border-color: rgba(249, 115, 22, 0.4); color: #FDBA74; }
 
   .scan-box {
     font-size: 11px;
     color: var(--text-secondary);
-    background: rgba(5, 8, 15, 0.55);
-    border: 1px solid rgba(255, 255, 255, 0.06);
+    background: var(--bg-input);
+    border: 1px solid var(--border-subtle);
     border-radius: 8px;
     padding: 8px 10px;
     white-space: pre-line;
     line-height: 1.55;
   }
 
-  .chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .chip {
     border: 1px solid var(--border-subtle);
     border-radius: 99px;
     padding: 4px 10px;
     font-size: 11.5px;
-    background: rgba(255, 255, 255, 0.03);
+    background: var(--bg-card);
     color: var(--text-secondary);
     cursor: pointer;
     transition: all 0.15s ease;
   }
-
   .chip.on {
-    background: rgba(56, 189, 248, 0.15);
-    border-color: rgba(56, 189, 248, 0.42);
-    color: #E0F2FE;
+    background: #EFF6FF;
+    border-color: #60A5FA;
+    color: #1D4ED8;
     font-weight: 600;
   }
-
-  .field {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
+  body.dark .chip.on {
+    background: rgba(59, 130, 246, 0.2);
+    border-color: #60A5FA;
+    color: #93C5FD;
   }
 
-  .field label {
-    font-size: 11px;
-    color: var(--text-secondary);
-  }
-
-  .input-wrap {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-  }
-
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label { font-size: 11px; color: var(--text-secondary); }
+  .input-wrap { display: flex; align-items: center; gap: 5px; }
   .input {
     width: 100%;
     padding: 7px 10px;
     border-radius: 8px;
-    border: 1px solid rgba(255, 255, 255, 0.09);
+    border: 1px solid var(--border-subtle);
     background: var(--bg-input);
     color: var(--text-primary);
     font-size: 11.5px;
     outline: none;
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
   }
-
   .input:focus {
-    border-color: rgba(56, 189, 248, 0.65);
-    box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.16);
+    border-color: #3B82F6;
+    box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.15);
   }
 
   .switch-row {
@@ -700,96 +737,35 @@
     gap: 10px;
     padding: 3px 0;
   }
+  .switch-label { font-size: 12px; color: var(--text-primary); font-weight: 500; }
+  .switch-sub { font-size: 10.5px; color: var(--text-muted); }
 
-  .switch-label {
-    font-size: 12px;
-    color: var(--text-primary);
-  }
-
-  .switch-sub {
-    font-size: 10.5px;
-    color: var(--text-muted);
-  }
-
-  .switch {
-    position: relative;
-    width: 38px;
-    height: 21px;
-    flex-shrink: 0;
-  }
-
-  .switch input {
-    opacity: 0;
-    width: 0;
-    height: 0;
-  }
-
+  .switch { position: relative; width: 38px; height: 21px; flex-shrink: 0; }
+  .switch input { opacity: 0; width: 0; height: 0; }
   .slider {
-    position: absolute;
-    inset: 0;
-    border-radius: 99px;
-    background: rgba(255, 255, 255, 0.12);
-    cursor: pointer;
-    transition: background 0.2s ease;
+    position: absolute; inset: 0; border-radius: 99px;
+    background: var(--border-strong); cursor: pointer; transition: background 0.2s ease;
   }
-
   .slider::before {
-    content: "";
-    position: absolute;
-    left: 3px;
-    top: 3px;
-    width: 15px;
-    height: 15px;
-    border-radius: 50%;
-    background: #E2E8F0;
-    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    content: ""; position: absolute; left: 3px; top: 3px;
+    width: 15px; height: 15px; border-radius: 50%;
+    background: #FFFFFF; transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
   }
+  .switch input:checked + .slider { background: #2563EB; }
+  .switch input:checked + .slider::before { transform: translateX(17px); }
 
-  .switch input:checked + .slider {
-    background: linear-gradient(135deg, #0284C7, #38BDF8);
-  }
+  .range-row { display: flex; align-items: center; gap: 10px; }
+  input[type="range"] { flex: 1; accent-color: #2563EB; cursor: pointer; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
-  .switch input:checked + .slider::before {
-    transform: translateX(17px);
-    background: #FFFFFF;
-  }
-
-  .range-row {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-
-  input[type="range"] {
-    flex: 1;
-    accent-color: #38BDF8;
-    cursor: pointer;
-  }
-
-  .grid-2 {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-  }
-
-  .hotkey-list {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-    font-size: 11.5px;
-    color: var(--text-secondary);
-  }
-
-  .hotkey-item {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-  }
+  .hotkey-list { display: flex; flex-direction: column; gap: 5px; font-size: 11.5px; color: var(--text-secondary); }
+  .hotkey-item { display: flex; justify-content: space-between; align-items: center; }
 
   .settings-footer {
     padding: 10px 14px 12px 14px;
-    border-top: 1px solid rgba(255, 255, 255, 0.06);
-    background: rgba(9, 12, 20, 0.94);
+    border-top: 1px solid var(--border-subtle);
+    background: var(--bg-base);
     display: flex;
     justify-content: flex-end;
     gap: 8px;
@@ -801,13 +777,13 @@
 
 <script>
 const ACCENTS = {
-  deepseek: '#38BDF8',
-  codex: '#34D399',
-  gemini: '#A78BFA',
-  claude: '#FB923C',
-  openrouter: '#F472B6',
-  siliconflow: '#60A5FA',
-  oneapi: '#FBBF24',
+  deepseek: '#2563EB',
+  codex: '#10B981',
+  gemini: '#6366F1',
+  claude: '#EA580C',
+  openrouter: '#DB2777',
+  siliconflow: '#3B82F6',
+  oneapi: '#D97706',
 };
 
 const SHORT_NAMES = {
@@ -820,14 +796,27 @@ const SHORT_NAMES = {
   oneapi: '中转',
 };
 
+const BRAND_SVGS = {
+  deepseek: `<svg viewBox="0 0 24 24" width="20" height="20"><circle cx="12" cy="12" r="9" fill="#DBEAFE"/><path d="M6.5 13.5c1.6-3.2 4.4-4.8 7.6-4.3 1.4.2 2.5.9 3.4 1.9-1.1.3-2.2.3-3.1.1.8.8 1.2 1.8 1.1 2.9-1.6 1.2-3.9 1.6-6.2 1.1-1.3-.3-2.2-.9-2.8-1.7z" fill="#2563EB"/><circle cx="13.8" cy="11.5" r="1" fill="#FFFFFF"/></svg>`,
+  codex: `<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="#10B981" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 3a4.5 4.5 0 0 1 4.2 6.1L12 12"/><path d="M19.8 7.5a4.5 4.5 0 0 1-1.5 6.2L12 12"/><path d="M19.8 16.5a4.5 4.5 0 0 1-6.1 1.6L12 12"/><path d="M12 21a4.5 4.5 0 0 1-4.2-6.1L12 12"/><path d="M4.2 16.5a4.5 4.5 0 0 1 1.5-6.2L12 12"/><path d="M4.2 7.5a4.5 4.5 0 0 1 6.1-1.6L12 12"/></svg>`,
+  gemini: `<svg viewBox="0 0 24 24" width="20" height="20"><defs><linearGradient id="gm_g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#3B82F6"/><stop offset="50%" stop-color="#8B5CF6"/><stop offset="100%" stop-color="#EC4899"/></linearGradient></defs><path d="M12 2.5L14.8 9.2L21.5 12L14.8 14.8L12 21.5L9.2 14.8L2.5 12L9.2 9.2L12 2.5Z" fill="url(#gm_g)"/></svg>`,
+  claude: `<svg viewBox="0 0 24 24" width="20" height="20" stroke="#EA580C" stroke-width="2.1" stroke-linecap="round"><line x1="12" y1="3.5" x2="12" y2="20.5"/><line x1="3.5" y1="12" x2="20.5" y2="12"/><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>`,
+  openrouter: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#DB2777" stroke-width="2" stroke-linecap="round"><path d="M4 12h6l3-6 3 12 2-6h2"/></svg>`,
+  siliconflow: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#3B82F6" stroke-width="2" stroke-linecap="round"><polygon points="12 3 20 7.5 20 16.5 12 21 4 16.5 4 7.5 12 3"/></svg>`,
+  oneapi: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#D97706" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v8M9 10h6"/></svg>`,
+};
+
 const ICONS = {
-  spark: `<svg viewBox="0 0 24 24" width="13" height="13" fill="none"><path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z" fill="#38BDF8"/></svg>`,
+  grip: `<svg viewBox="0 0 12 18" width="10" height="14" fill="currentColor"><circle cx="3" cy="3" r="1.2"/><circle cx="9" cy="3" r="1.2"/><circle cx="3" cy="9" r="1.2"/><circle cx="9" cy="9" r="1.2"/><circle cx="3" cy="15" r="1.2"/><circle cx="9" cy="15" r="1.2"/></svg>`,
+  settings: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`,
+  upCircle: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16V8"/><path d="M8.5 11.5L12 8l3.5 3.5"/></svg>`,
   pin: `<svg viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>`,
   minimize: `<svg viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/></svg>`,
   expand: `<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/></svg>`,
   ghost: `<svg viewBox="0 0 24 24"><path d="M9 10h.01"/><path d="M15 10h.01"/><path d="M12 2a8 8 0 0 0-8 8v12l3-3 2.5 2.5L12 19l2.5 2.5L17 19l3 3V10a8 8 0 0 0-8-8z"/></svg>`,
   refresh: `<svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>`,
-  settings: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`,
+  sunMoon: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>`,
+  plus: `<svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`,
   close: `<svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`,
   eye: `<svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`,
 };
@@ -856,35 +845,9 @@ function barTier(pct) {
 }
 
 function barColor(pct) {
-  if (pct <= 20) return '#FB7185';
-  if (pct <= 50) return '#FBBF24';
-  return '#34D399';
-}
-
-function renderSparkline(points, accent) {
-  if (!Array.isArray(points) || points.length < 2) return '';
-  const w = 48, h = 18, pad = 2;
-  const min = Math.min(...points);
-  const max = Math.max(...points);
-  const span = max - min || 1;
-  const coords = points.map((v, i) => {
-    const x = pad + (i / (points.length - 1)) * (w - pad * 2);
-    const y = h - pad - ((v - min) / span) * (h - pad * 2);
-    return [x.toFixed(1), y.toFixed(1)];
-  });
-  const line = coords.map(c => c.join(',')).join(' ');
-  const area = `${pad},${h} ${line} ${w - pad},${h}`;
-  const last = coords[coords.length - 1];
-  const gid = 'g_' + Math.random().toString(36).slice(2, 8);
-  return `<svg class="sparkline" viewBox="0 0 ${w} ${h}">
-    <defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="${accent}" stop-opacity="0.34"/>
-      <stop offset="100%" stop-color="${accent}" stop-opacity="0"/>
-    </linearGradient></defs>
-    <polygon points="${area}" fill="url(#${gid})"/>
-    <polyline points="${line}" fill="none" stroke="${accent}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-    <circle cx="${last[0]}" cy="${last[1]}" r="2" fill="${accent}"/>
-  </svg>`;
+  if (pct <= 20) return '#EF4444';
+  if (pct <= 50) return '#D97706';
+  return '#10B981';
 }
 
 function fmtTime(ts) {
@@ -899,16 +862,16 @@ function scheduleResize() {
     const a = api();
     if (!a) return;
     if (settingsOpen) {
-      if (lastSized.w !== 428 || lastSized.h !== 600) {
-        lastSized = { w: 428, h: 600 };
-        a.resize_to_content(428, 600);
+      if (lastSized.w !== 440 || lastSized.h !== 600) {
+        lastSized = { w: 440, h: 600 };
+        a.resize_to_content(440, 600);
       }
       return;
     }
     const root = document.getElementById('app');
     if (!root) return;
     const isCompact = appState && appState.config && appState.config.compact_mode;
-    const w = isCompact ? Math.ceil(root.scrollWidth) + 2 : 356;
+    const w = isCompact ? Math.ceil(root.scrollWidth) + 2 : 404;
     const h = isCompact ? 46 : Math.min(720, Math.ceil(root.offsetHeight));
     if (Math.abs(w - lastSized.w) > 1 || Math.abs(h - lastSized.h) > 1) {
       lastSized = { w, h };
@@ -922,10 +885,8 @@ function renderFull() {
   const statuses = appState.statuses || [];
   const refreshing = !!appState.refreshing;
 
-  const cardsHtml = statuses.map(st => {
-    const accent = ACCENTS[st.key] || '#38BDF8';
-    const hlClass = st.state === 'error' ? 'error' : (st.state === 'warn' ? 'warn' : (st.is_balance && st.state === 'ok' ? 'accent' : ''));
-    const spark = renderSparkline(st.sparkline, accent);
+  const cardsHtml = statuses.map((st, idx) => {
+    const valCls = st.state === 'error' ? 'error' : (st.state === 'warn' ? 'warn' : (st.is_balance ? 'balance' : 'ok'));
     const pills = [];
     if (st.tokens_text) pills.push(`<span class="meta-pill token">${esc(st.tokens_text)}</span>`);
     if (st.daily_spend_text) pills.push(`<span class="meta-pill spend">${esc(st.daily_spend_text)}</span>`);
@@ -945,19 +906,22 @@ function renderFull() {
       </div>`;
     }).join('');
 
-    return `<div class="card" style="--card-accent:${accent}">
-      <div class="card-top">
-        <div class="card-title-wrap">
-          <span class="provider-dot"></span>
-          <span class="provider-name">${esc(st.name)}</span>
-          ${st.badge ? `<span class="badge">${esc(st.badge)}</span>` : ''}
+    return `<div class="card ${idx === 0 ? 'selected' : ''}">
+      <div class="card-row">
+        <div class="grip">${ICONS.grip}</div>
+        <div class="logo-tile">${BRAND_SVGS[st.key] || BRAND_SVGS.oneapi}</div>
+        <div class="card-info">
+          <div class="card-name-row">
+            <span class="provider-name">${esc(st.name)}</span>
+            ${st.badge ? `<span class="badge">${esc(st.badge)}</span>` : ''}
+          </div>
+          ${st.subtext ? `<div class="subtext ${st.state === 'error' ? 'error' : (st.state === 'unconfigured' ? 'muted' : '')}" title="${esc(st.subtext)}">${esc(st.subtext)}</div>` : ''}
         </div>
-        <div class="headline-wrap">
-          ${spark}
-          <span class="headline ${hlClass}">${esc(st.headline)}</span>
+        <div class="status-pill ${refreshing ? 'spin' : ''}" title="点击刷新" onclick="act('refresh')">
+          <span class="status-val ${valCls}">${esc(st.headline)}</span>
+          ${ICONS.refresh}
         </div>
       </div>
-      ${st.subtext ? `<div class="subtext ${st.state === 'error' ? 'error' : ''}" title="${esc(st.subtext)}">${esc(st.subtext)}</div>` : ''}
       ${pills.length ? `<div class="meta-pills">${pills.join('')}</div>` : ''}
       ${barsHtml ? `<div class="bars">${barsHtml}</div>` : ''}
     </div>`;
@@ -965,19 +929,21 @@ function renderFull() {
 
   return `<div class="full-shell">
     <div class="header">
-      <div class="brand pywebview-drag-region">
-        <div class="brand-logo">${ICONS.spark}</div>
-        <span class="brand-title">AI 额度监控</span>
-        <span class="live-dot"></span>
-        ${appState.click_through ? `<span class="hud-tag">穿透中</span>` : ''}
+      <div class="brand-group pywebview-drag-region">
+        <span class="brand-title">AI Quota</span>
+        <button class="header-mini-btn" title="设置与令牌" onclick="openSettingsModal()">${ICONS.settings}</button>
+        <button class="header-mini-btn update-ok" title="检查 GitHub 更新" onclick="openUpdateTab()">${ICONS.upCircle}</button>
       </div>
-      <div class="actions">
-        <button class="icon-btn ${cfg.always_on_top ? 'active' : ''}" title="置顶开关" onclick="act('toggle_topmost')">${ICONS.pin}</button>
-        <button class="icon-btn" title="精简悬浮条 (Alt+Shift+Q)" onclick="act('toggle_compact')">${ICONS.minimize}</button>
-        <button class="icon-btn ${appState.click_through ? 'active' : ''}" title="HUD 点击穿透 (Alt+T)" onclick="act('toggle_click_through')">${ICONS.ghost}</button>
-        <button class="icon-btn ${refreshing ? 'spin' : ''}" title="立即刷新" onclick="act('refresh')">${ICONS.refresh}</button>
-        <button class="icon-btn" title="设置与令牌向导" onclick="openSettingsModal()">${ICONS.settings}</button>
-        <button class="icon-btn danger" title="隐藏到托盘 (Alt+Q)" onclick="act('hide_to_tray')">${ICONS.close}</button>
+      <div class="toolbar-right">
+        <div class="pill-group">
+          <button class="pill-btn ${cfg.always_on_top ? 'active' : ''}" title="窗口置顶" onclick="act('toggle_topmost')">${ICONS.pin}</button>
+          <button class="pill-btn" title="切换深色/浅色主题" onclick="act('toggle_theme')">${ICONS.sunMoon}</button>
+          <button class="pill-btn ${appState.click_through ? 'active' : ''}" title="HUD 穿透 (Alt+T)" onclick="act('toggle_click_through')">${ICONS.ghost}</button>
+          <button class="pill-btn" title="精简悬浮条 (Alt+Shift+Q)" onclick="act('toggle_compact')">${ICONS.minimize}</button>
+          <button class="pill-btn ${refreshing ? 'spin' : ''}" title="立即刷新" onclick="act('refresh')">${ICONS.refresh}</button>
+          <button class="pill-btn danger" title="隐藏到托盘 (Alt+Q)" onclick="act('hide_to_tray')">${ICONS.close}</button>
+        </div>
+        <button class="fab-btn" title="添加平台 / 配置令牌" onclick="openSettingsModal()">${ICONS.plus}</button>
       </div>
     </div>
     <div class="cards">${cardsHtml}</div>
@@ -995,11 +961,11 @@ function renderCompact() {
   const statuses = appState.statuses || [];
   const refreshing = !!appState.refreshing;
   const items = statuses.map((st, idx) => {
-    const accent = st.state === 'error' ? '#FB7185' : (st.state === 'warn' ? '#FBBF24' : (ACCENTS[st.key] || '#38BDF8'));
+    const color = st.state === 'error' ? '#EF4444' : (st.state === 'warn' ? '#F59E0B' : (ACCENTS[st.key] || '#2563EB'));
     const valCls = st.state === 'error' ? 'error' : (st.state === 'warn' ? 'warn' : '');
     return `${idx > 0 ? '<span class="compact-sep"></span>' : ''}
       <span class="compact-item">
-        <span class="provider-dot" style="background:${accent};box-shadow:0 0 6px ${accent}"></span>
+        <span class="compact-dot" style="background:${color}"></span>
         <span class="compact-name">${esc(SHORT_NAMES[st.key] || st.name)}</span>
         <span class="compact-val ${valCls}">${esc(st.compact_text)}</span>
       </span>`;
@@ -1007,10 +973,10 @@ function renderCompact() {
 
   return `<div class="compact-shell">
     <div class="compact-items pywebview-drag-region">${items}</div>
-    <div class="actions">
-      <button class="icon-btn ${refreshing ? 'spin' : ''}" title="立即刷新" onclick="act('refresh')">${ICONS.refresh}</button>
-      <button class="icon-btn" title="展开完整卡片" onclick="act('toggle_compact')">${ICONS.expand}</button>
-      <button class="icon-btn danger" title="隐藏到托盘" onclick="act('hide_to_tray')">${ICONS.close}</button>
+    <div class="pill-group">
+      <button class="pill-btn ${refreshing ? 'spin' : ''}" title="立即刷新" onclick="act('refresh')">${ICONS.refresh}</button>
+      <button class="pill-btn" title="展开完整卡片" onclick="act('toggle_compact')">${ICONS.expand}</button>
+      <button class="pill-btn danger" title="隐藏到托盘" onclick="act('hide_to_tray')">${ICONS.close}</button>
     </div>
   </div>`;
 }
@@ -1020,7 +986,7 @@ function secretField(label, key, placeholder = '') {
     <label>${esc(label)}</label>
     <div class="input-wrap">
       <input class="input" type="password" id="cfg_${key}" value="${esc(draftCfg[key] || '')}" placeholder="${esc(placeholder)}" oninput="draftCfg['${key}']=this.value" />
-      <button class="icon-btn" type="button" title="显示/隐藏" onclick="toggleEye('cfg_${key}')">${ICONS.eye}</button>
+      <button class="pill-btn" type="button" title="显示/隐藏" onclick="toggleEye('cfg_${key}')">${ICONS.eye}</button>
     </div>
   </div>`;
 }
@@ -1060,23 +1026,23 @@ function renderSettings() {
         <div class="panel-title">一键检测与安装令牌（Codex / 反重力）</div>
         <div class="scan-box">${esc(scanOutput)}</div>
         <div class="wizard-btns">
-          <button type="button" class="btn cyan" onclick="doScan()">自动扫描本机凭证</button>
-          <button type="button" class="btn emerald" onclick="act('install_codex')">安装 / 登录 Codex</button>
-          <button type="button" class="btn violet" onclick="act('install_agy')">安装 / 登录反重力</button>
+          <button type="button" class="btn blue" onclick="doScan()">自动扫描本机凭证</button>
+          <button type="button" class="btn green" onclick="act('install_codex')">安装 / 登录 Codex</button>
+          <button type="button" class="btn orange" onclick="act('install_agy')">安装 / 登录反重力</button>
         </div>
       </div>
       <div class="panel">
-        <div class="panel-title">启用的监控卡片（点击开关）</div>
+        <div class="panel-title">启用的监控卡片</div>
         <div class="chips">${chips}</div>
       </div>
       <div class="panel">
         <div class="panel-title">核心平台凭证</div>
         ${secretField('DeepSeek API Key', 'deepseek_api_key', 'sk-...')}
         ${textField('Codex auth.json 路径', 'codex_auth_path', '~/.codex/auth.json')}
-        ${secretField('Codex 手动 Token（可选）', 'codex_access_token', '留空则自动读取 auth.json')}
+        ${secretField('Codex 手动 Token（可选）', 'codex_access_token', '留空自动读取 auth.json')}
       </div>
       <div class="panel">
-        <div class="panel-title">扩展 API 平台（按需启用）</div>
+        <div class="panel-title">扩展 API 平台</div>
         ${secretField('OpenRouter API Key', 'openrouter_api_key', 'sk-or-v1-...')}
         ${secretField('硅基流动 SiliconFlow API Key', 'siliconflow_api_key', 'sk-...')}
         ${textField('中转站地址 (One API / New API)', 'oneapi_base_url', 'https://api.example.com')}
@@ -1092,11 +1058,11 @@ function renderSettings() {
         ${switchRow('HUD 鼠标点击穿透', '半透明不挡操作，按 Alt+T 或托盘菜单关闭', 'click_through')}
       </div>
       <div class="panel">
-        <div class="panel-title">透明度与刷新</div>
+        <div class="panel-title">透明度与提醒阈值</div>
         <div class="range-row">
           <span class="switch-sub">透明度</span>
-          <input type="range" min="0.5" max="1.0" step="0.01" value="${draftCfg.opacity}" oninput="draftCfg.opacity=parseFloat(this.value);document.getElementById('op-val').textContent=Math.round(this.value*100)+'%'" />
-          <span id="op-val" class="kbd-hint">${Math.round((draftCfg.opacity || 0.96) * 100)}%</span>
+          <input type="range" min="0.55" max="1.0" step="0.01" value="${draftCfg.opacity}" oninput="draftCfg.opacity=parseFloat(this.value);document.getElementById('op-val').textContent=Math.round(this.value*100)+'%'" />
+          <span id="op-val" class="kbd-hint">${Math.round((draftCfg.opacity || 0.98) * 100)}%</span>
         </div>
         <div class="grid-2">
           <div class="field">
@@ -1108,7 +1074,7 @@ function renderSettings() {
             <input class="input" type="number" min="1" max="90" value="${draftCfg.notify_low_quota_pct}" oninput="draftCfg.notify_low_quota_pct=parseInt(this.value||'15',10)" />
           </div>
         </div>
-        ${switchRow('低余额 / 低额度 & 重置系统通知', '余额低于阈值或 5 小时窗口重置回血时弹窗提醒', 'notify_enabled')}
+        ${switchRow('低余额 / 低额度 & 重置系统通知', '低于阈值或 5 小时窗口重置回血时提醒', 'notify_enabled')}
         <div class="field">
           <label>人民币低余额提醒阈值 (¥)</label>
           <input class="input" type="number" step="0.5" min="0" value="${draftCfg.notify_low_balance_cny}" oninput="draftCfg.notify_low_balance_cny=parseFloat(this.value||'5')" />
@@ -1123,7 +1089,7 @@ function renderSettings() {
         </div>
       </div>`;
   } else {
-    let updHtml = '点击下方按钮检查 GitHub 仓库最新版本（保留本地 config.json）。';
+    let updHtml = '点击下方按钮检查 GitHub 仓库最新版本（不会覆盖你的本地 config.json）。';
     if (updateInfo) {
       if (updateInfo.error) updHtml = `检查失败：${updateInfo.error}`;
       else if (updateInfo.has_update) updHtml = `发现新版本：${updateInfo.remote_sha}\n更新说明：${updateInfo.message}`;
@@ -1134,24 +1100,23 @@ function renderSettings() {
         <div class="panel-title">GitHub 自动更新</div>
         <div class="scan-box">${esc(updHtml)}</div>
         <div class="wizard-btns">
-          <button type="button" class="btn cyan" onclick="doCheckUpdate()">检查 GitHub 更新</button>
+          <button type="button" class="btn blue" onclick="doCheckUpdate()">检查 GitHub 更新</button>
           ${updateInfo && updateInfo.has_update ? `<button type="button" class="btn primary" onclick="act('run_update')">立即自动更新并重启</button>` : ''}
         </div>
       </div>
       <div class="panel">
-        <div class="panel-title">关于 AI 额度监控</div>
+        <div class="panel-title">关于 AI Quota</div>
         <div class="scan-box">支持实时监控 DeepSeek、Codex (Plus/Pro + 真实今日 Token)、反重力 (Gemini + Claude)、OpenRouter、硅基流动与 OneAPI 中转站。\n\n仓库：github.com/Deity-Weird/ai-quota-monitor</div>
       </div>`;
   }
 
   return `<div class="settings-shell">
     <div class="header">
-      <div class="brand pywebview-drag-region">
-        <div class="brand-logo">${ICONS.spark}</div>
-        <span class="brand-title">设置与令牌向导</span>
+      <div class="brand-group pywebview-drag-region">
+        <span class="brand-title">AI Quota · 设置</span>
       </div>
-      <div class="actions">
-        <button class="icon-btn danger" title="关闭设置" onclick="closeSettingsModal()">${ICONS.close}</button>
+      <div class="pill-group">
+        <button class="pill-btn danger" title="关闭设置" onclick="closeSettingsModal()">${ICONS.close}</button>
       </div>
     </div>
     <div class="settings-tabs">
@@ -1169,6 +1134,9 @@ function renderSettings() {
 
 function render() {
   if (!appState) return;
+  const isDark = appState.config && appState.config.theme === 'dark';
+  document.body.classList.toggle('dark', isDark);
+
   const root = document.getElementById('app');
   if (settingsOpen) {
     root.innerHTML = renderSettings();
@@ -1253,11 +1221,23 @@ async function doCheckUpdate() {
 window.openSettingsModal = function () {
   if (!appState) return;
   draftCfg = JSON.parse(JSON.stringify(appState.config || {}));
+  settingsTab = 'tokens';
   settingsOpen = true;
   const a = api();
   if (a) a.set_settings_open(true);
   render();
 };
+
+function openUpdateTab() {
+  if (!appState) return;
+  draftCfg = JSON.parse(JSON.stringify(appState.config || {}));
+  settingsTab = 'about';
+  settingsOpen = true;
+  const a = api();
+  if (a) a.set_settings_open(true);
+  render();
+  doCheckUpdate();
+}
 
 function closeSettingsModal() {
   settingsOpen = false;
