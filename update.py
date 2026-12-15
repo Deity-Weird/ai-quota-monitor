@@ -13,6 +13,7 @@ import subprocess
 import sys
 import time
 import urllib.request
+import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
 from typing import Tuple
@@ -24,6 +25,7 @@ VERSION_FILE = APP_DIR / ".version_sha"
 
 GITHUB_REPO = "Deity-Weird/ai-quota-monitor"
 GITHUB_BRANCH = "main"
+GITHUB_ATOM_URL = f"https://github.com/{GITHUB_REPO}/commits/{GITHUB_BRANCH}.atom"
 GITHUB_API_COMMIT = f"https://api.github.com/repos/{GITHUB_REPO}/commits/{GITHUB_BRANCH}"
 GITHUB_ZIP_URL = f"https://github.com/{GITHUB_REPO}/archive/refs/heads/{GITHUB_BRANCH}.zip"
 
@@ -75,11 +77,43 @@ def get_local_sha() -> str:
     return ""
 
 
+def _get_remote_commit_from_atom() -> Tuple[str, str, str]:
+    """Fetch latest commit via GitHub Atom feed (no 60 req/hr API rate limit)."""
+    raw = _http_get_bytes(
+        GITHUB_ATOM_URL,
+        headers={"User-Agent": "ai-quota-monitor-updater"},
+        timeout=15,
+        retries=3,
+    )
+    root = ET.fromstring(raw)
+    ns = {"a": "http://www.w3.org/2005/Atom"}
+    entry = root.find("a:entry", ns)
+    if entry is None:
+        raise RuntimeError("No commit entries in Atom feed")
+    id_text = (entry.findtext("a:id", default="", namespaces=ns) or "").strip()
+    sha = id_text.rsplit("/", 1)[-1].strip() if "/" in id_text else ""
+    msg = (entry.findtext("a:title", default="", namespaces=ns) or "").strip()
+    date_iso = (entry.findtext("a:updated", default="", namespaces=ns) or "").strip()
+    if not sha:
+        raise RuntimeError("Missing commit SHA in Atom feed")
+    return sha, msg, date_iso
+
+
 def get_remote_commit() -> Tuple[str, str, str]:
-    """Returns (sha, short_message, date_iso)."""
+    """Returns (sha, short_message, date_iso). Prefers Atom feed to avoid 429 API limits."""
+    try:
+        return _get_remote_commit_from_atom()
+    except Exception:
+        pass
+
+    headers = {"Accept": "application/vnd.github+json", "User-Agent": "ai-quota-monitor-updater"}
+    gh_token = os.environ.get("GITHUB_TOKEN", "").strip()
+    if gh_token:
+        headers["Authorization"] = f"Bearer {gh_token}"
+
     raw = _http_get_bytes(
         GITHUB_API_COMMIT,
-        headers={"Accept": "application/vnd.github+json", "User-Agent": "ai-quota-monitor-updater"},
+        headers=headers,
         timeout=15,
         retries=3,
     )
@@ -166,9 +200,15 @@ def _update_via_zip(remote_sha: str) -> None:
 
 
 def perform_update(restart: bool = True, force: bool = False) -> str:
-    has_update, local_sha, remote_sha, msg = check_for_update()
-    if not has_update and not force:
-        return f"已是最新版本 ({remote_sha[:7]})：{msg}"
+    remote_sha = ""
+    msg = ""
+    try:
+        has_update, local_sha, remote_sha, msg = check_for_update()
+        if not has_update and not force:
+            return f"已是最新版本 ({remote_sha[:7]})：{msg}"
+    except Exception:
+        # Fallback: even if remote version check is rate-limited/failed, proceed to update directly
+        pass
 
     if restart:
         _stop_running_instances()
@@ -191,7 +231,8 @@ def perform_update(restart: bool = True, force: bool = False) -> str:
         _restart_app()
 
     mode = "Git" if used_git else "ZIP"
-    return f"已通过 {mode} 更新到 {remote_sha[:7]}（{msg}），并已重启悬浮窗。"
+    ver_label = f"{remote_sha[:7]}（{msg}）" if remote_sha else "最新版本"
+    return f"已通过 {mode} 更新到 {ver_label}，并已重启悬浮窗。"
 
 
 def main():
