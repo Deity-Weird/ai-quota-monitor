@@ -342,15 +342,59 @@ class QuotaWebApp:
         return {"ok": True}
 
     def start_native_drag(self) -> dict:
-        """Hand off dragging directly to Windows DWM (silky-smooth native drag)."""
+        """Silky-smooth 120Hz Win32 drag loop using GetCursorPos + SetWindowPos (no JS IPC)."""
         if sys.platform != "win32" or not self._hwnd:
             return {"ok": False}
-        self._edge_tucked = False
-        self._edge_outside_ticks = 0
-        self._moving_ticks = 1
-        user32 = ctypes.windll.user32
-        user32.ReleaseCapture()
-        user32.PostMessageW(self._hwnd, WM_NCLBUTTONDOWN, HTCAPTION, 0)
+        if self._animating:
+            return {"ok": False}
+
+        def _drag_loop():
+            user32 = ctypes.windll.user32
+            self._animating = True
+            self._edge_tucked = False
+            self._edge_outside_ticks = 0
+            sx, sy = _get_cursor_pos()
+            wx, wy, ww, wh = _get_window_rect(self._hwnd)
+            last_x, last_y = wx, wy
+
+            try:
+                while (user32.GetAsyncKeyState(0x01) & 0x8000) and not self._stop_event.is_set():
+                    cx, cy = _get_cursor_pos()
+                    nx = wx + (cx - sx)
+                    ny = wy + (cy - sy)
+                    if nx != last_x or ny != last_y:
+                        user32.SetWindowPos(self._hwnd, 0, nx, ny, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | 0x0004)
+                        last_x, last_y = nx, ny
+                        self._last_known_pos = (nx, ny)
+                    time.sleep(0.008)
+
+                # Snap to monitor edge on release if within 28px
+                ml, mt, mr, mb = _get_monitor_work_area(self._hwnd)
+                fx = max(ml, min(mr - ww, last_x))
+                fy = max(mt, min(mb - wh, last_y))
+                snap_px = 28
+                if self.cfg.edge_auto_hide:
+                    if fx <= ml + snap_px:
+                        self._docked_edge, fx = "left", ml
+                    elif fx + ww >= mr - snap_px:
+                        self._docked_edge, fx = "right", mr - ww
+                    elif fy <= mt + snap_px:
+                        self._docked_edge, fy = "top", mt
+                    else:
+                        self._docked_edge = None
+                else:
+                    self._docked_edge = None
+
+                if (fx, fy) != (last_x, last_y):
+                    user32.SetWindowPos(self._hwnd, 0, fx, fy, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | 0x0004)
+                self._last_known_pos = (fx, fy)
+                self._moving_ticks = 0
+                self.cfg.window_x, self.cfg.window_y = fx, fy
+                save_config(self.cfg)
+            finally:
+                self._animating = False
+
+        threading.Thread(target=_drag_loop, daemon=True).start()
         return {"ok": True}
 
     def resize_to_content(self, width: int, height: int) -> dict:
