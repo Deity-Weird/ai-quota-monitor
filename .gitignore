@@ -1,7 +1,12 @@
 .venv/
 __pycache__/
 config.json
+history.json
 .version_sha
+tray.png
+dist/
+build/
+*.spec
 *.pyc
 *.pyo
 *.log

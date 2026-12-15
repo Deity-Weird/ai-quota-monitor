@@ -14,6 +14,7 @@ from typing import List, Optional, Tuple
 import requests
 
 from config import AppConfig
+from history import format_tokens, get_codex_today_tokens, record_and_summarize
 
 HTTP_TIMEOUT = 20
 AGY_TIMEOUT = 35
@@ -40,12 +41,18 @@ class QuotaBar:
 
 @dataclass
 class ProviderStatus:
-    key: str  # "deepseek" | "codex" | "gemini"
+    key: str  # "deepseek" | "codex" | "gemini" | "claude" | "openrouter" | "siliconflow" | "oneapi"
     name: str
     badge: str = ""
     headline: str = "--"
     subtext: str = ""
     compact_text: str = "--"
+    tokens_text: str = ""
+    daily_spend_text: str = ""
+    sparkline: List[float] = field(default_factory=list)
+    numeric_value: Optional[float] = None
+    is_balance: bool = False
+    currency_symbol: str = "¥"
     bars: List[QuotaBar] = field(default_factory=list)
     state: str = "idle"  # "ok" | "warn" | "error" | "unconfigured"
     error: str = ""
@@ -167,8 +174,20 @@ def fetch_deepseek(cfg: AppConfig) -> ProviderStatus:
         state = "ok"
         if not is_available or total <= 0:
             state = "error"
-        elif total < 5.0:
+        elif total < cfg.notify_low_balance_cny:
             state = "warn"
+
+        daily_txt, spark = record_and_summarize("deepseek", total, is_balance=True, currency_symbol=symbol)
+        # Estimate tokens from today's spend (~¥3/1M blended DeepSeek rate)
+        tokens_txt = ""
+        if "今日消耗" in daily_txt:
+            try:
+                spent_val = float(daily_txt.replace("今日消耗", "").replace(symbol, "").strip())
+                if spent_val > 0:
+                    est_tok = (spent_val / 3.0) * 1_000_000 if currency == "CNY" else (spent_val / 0.42) * 1_000_000
+                    tokens_txt = f"估算 ≈ {format_tokens(est_tok)} tokens"
+            except Exception:
+                pass
 
         return ProviderStatus(
             key="deepseek",
@@ -177,6 +196,12 @@ def fetch_deepseek(cfg: AppConfig) -> ProviderStatus:
             headline=headline,
             subtext=subtext,
             compact_text=headline,
+            tokens_text=tokens_txt,
+            daily_spend_text=daily_txt,
+            sparkline=spark,
+            numeric_value=total,
+            is_balance=True,
+            currency_symbol=symbol,
             state=state,
             updated_at=now,
         )
@@ -324,6 +349,11 @@ def fetch_codex(cfg: AppConfig) -> ProviderStatus:
         elif min_rem <= 30:
             state = "warn"
 
+        primary_pct = bars[0].remaining_pct if bars else None
+        daily_txt, spark = record_and_summarize("codex", primary_pct, is_balance=False)
+        tot_tok, in_tok, out_tok = get_codex_today_tokens()
+        tokens_txt = f"今日 {format_tokens(tot_tok)} tokens (入 {format_tokens(in_tok)} · 出 {format_tokens(out_tok)})" if tot_tok > 0 else ""
+
         return ProviderStatus(
             key="codex",
             name="Codex (GPT)",
@@ -331,6 +361,11 @@ def fetch_codex(cfg: AppConfig) -> ProviderStatus:
             headline=headline,
             subtext=subtext,
             compact_text=compact,
+            tokens_text=tokens_txt,
+            daily_spend_text=daily_txt,
+            sparkline=spark,
+            numeric_value=primary_pct,
+            is_balance=False,
             bars=bars,
             state=state,
             updated_at=now,
@@ -749,6 +784,8 @@ def _build_agy_group_status(key: str, name: str, grp: Optional[dict], now: float
     elif min_rem <= 30:
         state = "warn"
 
+    primary_pct = bars[0].remaining_pct if bars else None
+    daily_txt, spark = record_and_summarize(key, primary_pct, is_balance=False)
     sub = "反重力订阅额度 · 状态正常" if state == "ok" else ("反重力额度偏低" if state == "warn" else "反重力额度即将耗尽")
     return ProviderStatus(
         key=key,
@@ -757,6 +794,10 @@ def _build_agy_group_status(key: str, name: str, grp: Optional[dict], now: float
         headline=headline,
         subtext=sub,
         compact_text=compact,
+        daily_spend_text=daily_txt,
+        sparkline=spark,
+        numeric_value=primary_pct,
+        is_balance=False,
         bars=bars,
         state=state,
         updated_at=now,
@@ -815,11 +856,152 @@ def fetch_antigravity(cfg: AppConfig) -> Tuple[ProviderStatus, ProviderStatus]:
     return gem, cla
 
 
+def fetch_openrouter(cfg: AppConfig) -> ProviderStatus:
+    now = time.time()
+    api_key = (cfg.openrouter_api_key or "").strip()
+    if not api_key:
+        return ProviderStatus(
+            key="openrouter", name="OpenRouter", badge="USD", headline="未配置 Key",
+            subtext="在 ⚙ 设置中填入 OpenRouter API Key", compact_text="未配置",
+            state="unconfigured", is_balance=True, currency_symbol="$", updated_at=now,
+        )
+    try:
+        r = requests.get(
+            "https://openrouter.ai/api/v1/credits",
+            headers={"Authorization": f"Bearer {api_key}"},
+            timeout=HTTP_TIMEOUT,
+        )
+        if r.status_code in (401, 403):
+            return ProviderStatus(key="openrouter", name="OpenRouter", badge="USD", headline="Key 无效", subtext="OpenRouter 鉴权失败", compact_text="无效", state="error", updated_at=now)
+        r.raise_for_status()
+        d = (r.json() or {}).get("data") or {}
+        total_cr = float(d.get("total_credits", 0) or 0)
+        used_cr = float(d.get("total_usage", 0) or 0)
+        rem = max(0.0, total_cr - used_cr)
+        headline = f"${rem:.2f}"
+        daily_txt, spark = record_and_summarize("openrouter", rem, is_balance=True, currency_symbol="$")
+        state = "error" if rem <= 0 else ("warn" if rem < 1.0 else "ok")
+        return ProviderStatus(
+            key="openrouter", name="OpenRouter", badge="USD", headline=headline,
+            subtext=f"总额 ${total_cr:.2f} · 已用 ${used_cr:.2f}", compact_text=headline,
+            daily_spend_text=daily_txt, sparkline=spark, numeric_value=rem,
+            is_balance=True, currency_symbol="$", state=state, updated_at=now,
+        )
+    except Exception as e:
+        return ProviderStatus(key="openrouter", name="OpenRouter", badge="USD", headline="获取失败", subtext=_friendly_error(e), compact_text="错误", state="error", error=str(e), updated_at=now)
+
+
+def fetch_siliconflow(cfg: AppConfig) -> ProviderStatus:
+    now = time.time()
+    api_key = (cfg.siliconflow_api_key or "").strip()
+    if not api_key:
+        return ProviderStatus(
+            key="siliconflow", name="硅基流动", badge="CNY", headline="未配置 Key",
+            subtext="在 ⚙ 设置中填入 SiliconFlow API Key", compact_text="未配置",
+            state="unconfigured", is_balance=True, currency_symbol="¥", updated_at=now,
+        )
+    try:
+        r = requests.get(
+            "https://api.siliconflow.cn/v1/user/info",
+            headers={"Authorization": f"Bearer {api_key}"},
+            timeout=HTTP_TIMEOUT,
+        )
+        if r.status_code in (401, 403):
+            return ProviderStatus(key="siliconflow", name="硅基流动", badge="CNY", headline="Key 无效", subtext="SiliconFlow 鉴权失败", compact_text="无效", state="error", updated_at=now)
+        r.raise_for_status()
+        d = (r.json() or {}).get("data") or {}
+        total = float(d.get("totalBalance", d.get("balance", 0)) or 0)
+        charge = float(d.get("chargeBalance", 0) or 0)
+        grant = float(d.get("balance", 0) or 0)
+        headline = f"¥{total:.2f}"
+        daily_txt, spark = record_and_summarize("siliconflow", total, is_balance=True, currency_symbol="¥")
+        state = "error" if total <= 0 else ("warn" if total < cfg.notify_low_balance_cny else "ok")
+        return ProviderStatus(
+            key="siliconflow", name="硅基流动", badge="CNY", headline=headline,
+            subtext=f"充值 ¥{charge:.2f} · 赠送 ¥{grant:.2f}", compact_text=headline,
+            daily_spend_text=daily_txt, sparkline=spark, numeric_value=total,
+            is_balance=True, currency_symbol="¥", state=state, updated_at=now,
+        )
+    except Exception as e:
+        return ProviderStatus(key="siliconflow", name="硅基流动", badge="CNY", headline="获取失败", subtext=_friendly_error(e), compact_text="错误", state="error", error=str(e), updated_at=now)
+
+
+def fetch_oneapi(cfg: AppConfig) -> ProviderStatus:
+    now = time.time()
+    base = (cfg.oneapi_base_url or "").strip().rstrip("/")
+    token = (cfg.oneapi_token or "").strip()
+    if not base or not token:
+        return ProviderStatus(
+            key="oneapi", name="中转站 (OneAPI)", badge="API", headline="未配置",
+            subtext="在 ⚙ 设置中填入中转站地址与令牌", compact_text="未配置",
+            state="unconfigured", is_balance=True, currency_symbol="$", updated_at=now,
+        )
+    headers = {"Authorization": f"Bearer {token}"}
+    if cfg.oneapi_user_id.strip():
+        headers["New-Api-User"] = cfg.oneapi_user_id.strip()
+    try:
+        # Try OpenAI-compatible billing endpoints supported by One API / New API
+        r_sub = requests.get(f"{base}/v1/dashboard/billing/subscription", headers=headers, timeout=HTTP_TIMEOUT)
+        if r_sub.status_code == 200:
+            sub_data = r_sub.json() or {}
+            hard_limit = float(sub_data.get("hard_limit_usd", 0) or 0)
+            today = datetime.now()
+            start_str = f"{today.year:04d}-01-01"
+            end_str = f"{today.year + 1:04d}-01-01"
+            r_use = requests.get(
+                f"{base}/v1/dashboard/billing/usage?start_date={start_str}&end_date={end_str}",
+                headers=headers, timeout=HTTP_TIMEOUT,
+            )
+            used_usd = float((r_use.json() or {}).get("total_usage", 0) or 0) / 100.0 if r_use.status_code == 200 else 0.0
+            rem = max(0.0, hard_limit - used_usd)
+            headline = f"${rem:.2f}"
+            daily_txt, spark = record_and_summarize("oneapi", rem, is_balance=True, currency_symbol="$")
+            state = "error" if rem <= 0 else ("warn" if rem < 1.0 else "ok")
+            return ProviderStatus(
+                key="oneapi", name="中转站 (OneAPI)", badge="USD", headline=headline,
+                subtext=f"总额 ${hard_limit:.2f} · 已用 ${used_usd:.2f}", compact_text=headline,
+                daily_spend_text=daily_txt, sparkline=spark, numeric_value=rem,
+                is_balance=True, currency_symbol="$", state=state, updated_at=now,
+            )
+        r_sub.raise_for_status()
+    except Exception as e:
+        return ProviderStatus(key="oneapi", name="中转站 (OneAPI)", badge="API", headline="获取失败", subtext=_friendly_error(e), compact_text="错误", state="error", error=str(e), updated_at=now)
+    return ProviderStatus(key="oneapi", name="中转站 (OneAPI)", badge="API", headline="获取失败", subtext="接口格式不兼容", compact_text="错误", state="error", updated_at=now)
+
+
+def fetch_enabled(cfg: AppConfig) -> List[ProviderStatus]:
+    import concurrent.futures
+
+    enabled = list(cfg.enabled_providers)
+    need_agy = any(k in enabled for k in ("gemini", "claude"))
+    results_map = {}
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
+        futs = {}
+        if "deepseek" in enabled:
+            futs["deepseek"] = pool.submit(fetch_deepseek, cfg)
+        if "codex" in enabled:
+            futs["codex"] = pool.submit(fetch_codex, cfg)
+        if need_agy:
+            futs["_agy"] = pool.submit(fetch_antigravity, cfg)
+        if "openrouter" in enabled:
+            futs["openrouter"] = pool.submit(fetch_openrouter, cfg)
+        if "siliconflow" in enabled:
+            futs["siliconflow"] = pool.submit(fetch_siliconflow, cfg)
+        if "oneapi" in enabled:
+            futs["oneapi"] = pool.submit(fetch_oneapi, cfg)
+
+        for k, fut in futs.items():
+            res = fut.result()
+            if k == "_agy":
+                gem, cla = res
+                results_map["gemini"] = gem
+                results_map["claude"] = cla
+            else:
+                results_map[k] = res
+
+    return [results_map[k] for k in enabled if k in results_map]
+
+
 def fetch_all(cfg: AppConfig) -> List[ProviderStatus]:
-    gem, cla = fetch_antigravity(cfg)
-    return [
-        fetch_deepseek(cfg),
-        fetch_codex(cfg),
-        gem,
-        cla,
-    ]
+    return fetch_enabled(cfg)

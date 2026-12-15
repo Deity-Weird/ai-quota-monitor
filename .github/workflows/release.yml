@@ -1,0 +1,51 @@
+name: Build Windows Single-File EXE
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies and PyInstaller
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+
+      - name: Build single-file executable
+        run: |
+          pyinstaller --noconfirm --onefile --windowed ^
+            --name "AI-Quota-Monitor" ^
+            --icon "app.ico" ^
+            --add-data "web;web" ^
+            --add-data "app.ico;." ^
+            --add-data "tray.png;." ^
+            main.py
+        shell: cmd
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AI-Quota-Monitor-Windows
+          path: dist/AI-Quota-Monitor.exe
+
+      - name: Publish GitHub Release (on tag push)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/AI-Quota-Monitor.exe
+          generate_release_notes: true

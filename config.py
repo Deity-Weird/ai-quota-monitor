@@ -1,10 +1,23 @@
 import json
 import os
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from typing import List
 
 APP_DIR = Path(__file__).resolve().parent
 CONFIG_FILE = APP_DIR / "config.json"
+
+ALL_PROVIDER_KEYS = [
+    "deepseek",
+    "codex",
+    "gemini",
+    "claude",
+    "openrouter",
+    "siliconflow",
+    "oneapi",
+]
+
+DEFAULT_ENABLED_PROVIDERS = ["deepseek", "codex", "gemini", "claude"]
 
 
 def _default_codex_auth_path() -> str:
@@ -25,14 +38,27 @@ class AppConfig:
     gemini_access_token: str = ""
     gemini_project_id: str = ""
     gemini_api_key: str = ""
+    # Extra API providers
+    openrouter_api_key: str = ""
+    siliconflow_api_key: str = ""
+    oneapi_base_url: str = ""
+    oneapi_token: str = ""
+    oneapi_user_id: str = ""
+    # Display & card ordering
+    enabled_providers: List[str] = field(default_factory=lambda: list(DEFAULT_ENABLED_PROVIDERS))
     refresh_interval_sec: int = 60
     always_on_top: bool = True
     auto_hide_by_foreground: bool = True
     edge_auto_hide: bool = True
+    click_through: bool = False
     opacity: float = 0.96
     compact_mode: bool = False
     window_x: int = -1
     window_y: int = -1
+    # Notifications
+    notify_enabled: bool = True
+    notify_low_balance_cny: float = 5.0
+    notify_low_quota_pct: int = 15
 
     def __post_init__(self):
         if not self.codex_auth_path:
@@ -43,8 +69,20 @@ class AppConfig:
             self.deepseek_api_key = os.environ.get("DEEPSEEK_API_KEY", "").strip()
         if not self.gemini_api_key:
             self.gemini_api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+        if not self.openrouter_api_key:
+            self.openrouter_api_key = os.environ.get("OPENROUTER_API_KEY", "").strip()
+        if not self.siliconflow_api_key:
+            self.siliconflow_api_key = os.environ.get("SILICONFLOW_API_KEY", "").strip()
+        if not isinstance(self.enabled_providers, list) or not self.enabled_providers:
+            self.enabled_providers = list(DEFAULT_ENABLED_PROVIDERS)
+        else:
+            self.enabled_providers = [k for k in self.enabled_providers if k in ALL_PROVIDER_KEYS]
+            if not self.enabled_providers:
+                self.enabled_providers = list(DEFAULT_ENABLED_PROVIDERS)
         self.refresh_interval_sec = max(15, int(self.refresh_interval_sec or 60))
         self.opacity = max(0.45, min(1.0, float(self.opacity or 0.96)))
+        self.notify_low_balance_cny = max(0.0, float(self.notify_low_balance_cny if self.notify_low_balance_cny is not None else 5.0))
+        self.notify_low_quota_pct = max(1, min(90, int(self.notify_low_quota_pct or 15)))
 
 
 def load_config() -> AppConfig:

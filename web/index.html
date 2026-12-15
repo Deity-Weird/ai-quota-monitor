@@ -1,0 +1,1295 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AI 额度监控</title>
+<style>
+  :root {
+    --bg-base: #090C14;
+    --bg-surface: rgba(255, 255, 255, 0.032);
+    --bg-surface-hover: rgba(255, 255, 255, 0.058);
+    --bg-elevated: rgba(17, 23, 38, 0.92);
+    --bg-input: rgba(5, 8, 15, 0.78);
+    --border-subtle: rgba(255, 255, 255, 0.075);
+    --border-strong: rgba(255, 255, 255, 0.14);
+    --text-primary: #F1F5F9;
+    --text-secondary: #94A3B8;
+    --text-muted: #64748B;
+    --accent-cyan: #38BDF8;
+    --accent-emerald: #10B981;
+    --accent-amber: #F59E0B;
+    --accent-rose: #F43F5E;
+    --accent-violet: #A78BFA;
+    --font-sans: "Microsoft YaHei UI", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: "Cascadia Code", "JetBrains Mono", "Consolas", monospace;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    background: var(--bg-base);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    line-height: 1.4;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  input {
+    user-select: text;
+    -webkit-user-select: text;
+    font-family: var(--font-mono);
+  }
+
+  #app {
+    position: relative;
+    background:
+      radial-gradient(240px 140px at 14% 0%, rgba(56, 189, 248, 0.11), transparent 72%),
+      radial-gradient(220px 140px at 88% 4%, rgba(167, 139, 250, 0.09), transparent 72%),
+      linear-gradient(168deg, #0B101C 0%, #090C14 58%, #080B12 100%);
+    border: 1px solid var(--border-subtle);
+    min-height: 44px;
+    overflow: hidden;
+  }
+
+  /* ===== HEADER ===== */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 11px 13px 10px 14px;
+    background: rgba(255, 255, 255, 0.02);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.055);
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
+    min-width: 0;
+    cursor: move;
+  }
+
+  .brand-logo {
+    width: 22px;
+    height: 22px;
+    border-radius: 7px;
+    background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(167, 139, 250, 0.22));
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 0 12px rgba(56, 189, 248, 0.22);
+    flex-shrink: 0;
+  }
+
+  .brand-title {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    color: var(--text-primary);
+    white-space: nowrap;
+  }
+
+  .live-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent-emerald);
+    box-shadow: 0 0 8px var(--accent-emerald);
+    animation: pulse 2.4s ease-in-out infinite;
+    flex-shrink: 0;
+  }
+
+  .hud-tag {
+    font-size: 10px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 99px;
+    background: rgba(56, 189, 248, 0.16);
+    color: var(--accent-cyan);
+    border: 1px solid rgba(56, 189, 248, 0.32);
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.45; transform: scale(0.85); }
+  }
+
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+  }
+
+  .icon-btn {
+    position: relative;
+    width: 26px;
+    height: 26px;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--text-secondary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.16s ease, color 0.16s ease, transform 0.12s ease;
+  }
+
+  .icon-btn:hover {
+    background: rgba(255, 255, 255, 0.085);
+    color: var(--text-primary);
+  }
+
+  .icon-btn:active {
+    transform: scale(0.92);
+  }
+
+  .icon-btn.active {
+    color: var(--accent-cyan);
+    background: rgba(56, 189, 248, 0.13);
+  }
+
+  .icon-btn.danger:hover {
+    background: rgba(244, 63, 94, 0.16);
+    color: #FDA4AF;
+  }
+
+  .icon-btn svg {
+    width: 14px;
+    height: 14px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .spin svg {
+    animation: spin 0.9s linear infinite;
+  }
+
+  @keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+
+  /* ===== FULL MODE CARDS ===== */
+  .full-shell {
+    width: 356px;
+  }
+
+  .cards {
+    padding: 10px 11px 6px 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 620px;
+    overflow-y: auto;
+  }
+
+  .cards::-webkit-scrollbar {
+    width: 4px;
+  }
+  .cards::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.12);
+    border-radius: 4px;
+  }
+
+  .card {
+    position: relative;
+    padding: 11px 13px;
+    border-radius: 13px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    transition: background 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+    overflow: hidden;
+  }
+
+  .card::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 10px;
+    bottom: 10px;
+    width: 2.5px;
+    border-radius: 0 3px 3px 0;
+    background: var(--card-accent, #38BDF8);
+    opacity: 0.72;
+  }
+
+  .card:hover {
+    background: var(--bg-surface-hover);
+    border-color: rgba(255, 255, 255, 0.13);
+  }
+
+  .card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .card-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+  }
+
+  .provider-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--card-accent, #38BDF8);
+    box-shadow: 0 0 8px var(--card-accent, #38BDF8);
+    flex-shrink: 0;
+  }
+
+  .provider-name {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--text-primary);
+    white-space: nowrap;
+  }
+
+  .badge {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1.5px 6.5px;
+    border-radius: 6px;
+    letter-spacing: 0.3px;
+    color: var(--card-accent, #38BDF8);
+    background: color-mix(in srgb, var(--card-accent, #38BDF8) 14%, transparent);
+    border: 1px solid color-mix(in srgb, var(--card-accent, #38BDF8) 26%, transparent);
+  }
+
+  .headline-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .headline {
+    font-family: var(--font-mono);
+    font-size: 16px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.3px;
+    color: var(--text-primary);
+  }
+
+  .headline.accent { color: var(--card-accent, #38BDF8); }
+  .headline.warn { color: var(--accent-amber); }
+  .headline.error { color: #FB7185; }
+
+  .sparkline {
+    width: 48px;
+    height: 18px;
+    flex-shrink: 0;
+    opacity: 0.92;
+  }
+
+  .subtext {
+    margin-top: 4px;
+    font-size: 11.5px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .subtext.error { color: #FDA4AF; }
+
+  .meta-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 6px;
+  }
+
+  .meta-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.045);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    color: #CBD5E1;
+  }
+
+  .meta-pill.token {
+    color: #93C5FD;
+    background: rgba(59, 130, 246, 0.11);
+    border-color: rgba(59, 130, 246, 0.22);
+  }
+
+  .meta-pill.spend {
+    color: #FCD34D;
+    background: rgba(245, 158, 11, 0.1);
+    border-color: rgba(245, 158, 11, 0.2);
+  }
+
+  .bars {
+    margin-top: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .bar-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 4px;
+    font-size: 11px;
+  }
+
+  .bar-left {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .bar-label {
+    color: var(--text-secondary);
+  }
+
+  .bar-pct {
+    font-family: var(--font-mono);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .bar-detail {
+    color: var(--text-muted);
+    font-size: 10.5px;
+  }
+
+  .bar-track {
+    width: 100%;
+    height: 7px;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.075);
+    overflow: hidden;
+    position: relative;
+  }
+
+  .bar-fill {
+    height: 100%;
+    border-radius: 99px;
+    transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    position: relative;
+  }
+
+  .bar-fill::after {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 2px;
+    background: rgba(255, 255, 255, 0.28);
+    border-radius: 99px;
+  }
+
+  .bar-fill.ok {
+    background: linear-gradient(90deg, #059669, #10B981, #34D399);
+    box-shadow: 0 0 10px rgba(16, 185, 129, 0.35);
+  }
+
+  .bar-fill.warn {
+    background: linear-gradient(90deg, #D97706, #F59E0B, #FBBF24);
+    box-shadow: 0 0 10px rgba(245, 158, 11, 0.35);
+  }
+
+  .bar-fill.error {
+    background: linear-gradient(90deg, #E11D48, #F43F5E, #FB7185);
+    box-shadow: 0 0 10px rgba(244, 63, 94, 0.4);
+  }
+
+  /* ===== FOOTER ===== */
+  .footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 14px 10px 14px;
+    font-size: 10.5px;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .footer-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .kbd-hint {
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: var(--text-secondary);
+  }
+
+  /* ===== COMPACT MODE ===== */
+  .compact-shell {
+    display: inline-flex;
+    align-items: center;
+    height: 44px;
+    padding: 0 8px 0 13px;
+    gap: 10px;
+    white-space: nowrap;
+  }
+
+  .compact-items {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    cursor: move;
+  }
+
+  .compact-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .compact-sep {
+    width: 1px;
+    height: 14px;
+    background: rgba(255, 255, 255, 0.1);
+  }
+
+  .compact-name {
+    font-size: 11.5px;
+    color: var(--text-secondary);
+  }
+
+  .compact-val {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .compact-val.warn { color: var(--accent-amber); }
+  .compact-val.error { color: #FB7185; }
+
+  /* ===== SETTINGS VIEW ===== */
+  .settings-shell {
+    width: 428px;
+    height: 600px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .settings-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    margin: 10px 14px 8px 14px;
+    padding: 3px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--border-subtle);
+  }
+
+  .tab-btn {
+    border: none;
+    border-radius: 7px;
+    padding: 6px 8px;
+    background: transparent;
+    color: var(--text-secondary);
+    font-family: var(--font-sans);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .tab-btn.active {
+    background: rgba(56, 189, 248, 0.16);
+    color: #E0F2FE;
+    box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.32);
+  }
+
+  .settings-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 4px 14px 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .settings-body::-webkit-scrollbar {
+    width: 4px;
+  }
+  .settings-body::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.14);
+    border-radius: 4px;
+  }
+
+  .panel {
+    padding: 12px;
+    border-radius: 12px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .panel-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-primary);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .wizard-btns {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .btn {
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    padding: 6px 11px;
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: all 0.15s ease;
+  }
+
+  .btn:hover {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: rgba(255, 255, 255, 0.22);
+  }
+
+  .btn.primary {
+    background: linear-gradient(135deg, #2563EB, #38BDF8);
+    border-color: rgba(56, 189, 248, 0.5);
+    color: #FFFFFF;
+    box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);
+  }
+
+  .btn.primary:hover {
+    filter: brightness(1.08);
+  }
+
+  .btn.cyan {
+    background: rgba(56, 189, 248, 0.14);
+    border-color: rgba(56, 189, 248, 0.35);
+    color: #BAE6FD;
+  }
+
+  .btn.emerald {
+    background: rgba(16, 185, 129, 0.14);
+    border-color: rgba(16, 185, 129, 0.35);
+    color: #A7F3D0;
+  }
+
+  .btn.violet {
+    background: rgba(167, 139, 250, 0.14);
+    border-color: rgba(167, 139, 250, 0.35);
+    color: #DDD6FE;
+  }
+
+  .scan-box {
+    font-size: 11px;
+    color: var(--text-secondary);
+    background: rgba(5, 8, 15, 0.55);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 8px;
+    padding: 8px 10px;
+    white-space: pre-line;
+    line-height: 1.55;
+  }
+
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .chip {
+    border: 1px solid var(--border-subtle);
+    border-radius: 99px;
+    padding: 4px 10px;
+    font-size: 11.5px;
+    background: rgba(255, 255, 255, 0.03);
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .chip.on {
+    background: rgba(56, 189, 248, 0.15);
+    border-color: rgba(56, 189, 248, 0.42);
+    color: #E0F2FE;
+    font-weight: 600;
+  }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .field label {
+    font-size: 11px;
+    color: var(--text-secondary);
+  }
+
+  .input-wrap {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .input {
+    width: 100%;
+    padding: 7px 10px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    background: var(--bg-input);
+    color: var(--text-primary);
+    font-size: 11.5px;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .input:focus {
+    border-color: rgba(56, 189, 248, 0.65);
+    box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.16);
+  }
+
+  .switch-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 3px 0;
+  }
+
+  .switch-label {
+    font-size: 12px;
+    color: var(--text-primary);
+  }
+
+  .switch-sub {
+    font-size: 10.5px;
+    color: var(--text-muted);
+  }
+
+  .switch {
+    position: relative;
+    width: 38px;
+    height: 21px;
+    flex-shrink: 0;
+  }
+
+  .switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+  }
+
+  .slider {
+    position: absolute;
+    inset: 0;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.12);
+    cursor: pointer;
+    transition: background 0.2s ease;
+  }
+
+  .slider::before {
+    content: "";
+    position: absolute;
+    left: 3px;
+    top: 3px;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: #E2E8F0;
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .switch input:checked + .slider {
+    background: linear-gradient(135deg, #0284C7, #38BDF8);
+  }
+
+  .switch input:checked + .slider::before {
+    transform: translateX(17px);
+    background: #FFFFFF;
+  }
+
+  .range-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  input[type="range"] {
+    flex: 1;
+    accent-color: #38BDF8;
+    cursor: pointer;
+  }
+
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .hotkey-list {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 11.5px;
+    color: var(--text-secondary);
+  }
+
+  .hotkey-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .settings-footer {
+    padding: 10px 14px 12px 14px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    background: rgba(9, 12, 20, 0.94);
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+const ACCENTS = {
+  deepseek: '#38BDF8',
+  codex: '#34D399',
+  gemini: '#A78BFA',
+  claude: '#FB923C',
+  openrouter: '#F472B6',
+  siliconflow: '#60A5FA',
+  oneapi: '#FBBF24',
+};
+
+const SHORT_NAMES = {
+  deepseek: 'DS',
+  codex: 'Codex',
+  gemini: 'Gemini',
+  claude: 'Claude',
+  openrouter: 'OR',
+  siliconflow: '硅基',
+  oneapi: '中转',
+};
+
+const ICONS = {
+  spark: `<svg viewBox="0 0 24 24" width="13" height="13" fill="none"><path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z" fill="#38BDF8"/></svg>`,
+  pin: `<svg viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>`,
+  minimize: `<svg viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/></svg>`,
+  expand: `<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/></svg>`,
+  ghost: `<svg viewBox="0 0 24 24"><path d="M9 10h.01"/><path d="M15 10h.01"/><path d="M12 2a8 8 0 0 0-8 8v12l3-3 2.5 2.5L12 19l2.5 2.5L17 19l3 3V10a8 8 0 0 0-8-8z"/></svg>`,
+  refresh: `<svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>`,
+  settings: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`,
+  close: `<svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`,
+  eye: `<svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`,
+};
+
+let appState = null;
+let settingsOpen = false;
+let settingsTab = 'tokens';
+let draftCfg = null;
+let scanOutput = '点击「自动扫描本机凭证」查找 Codex auth.json 与反重力 (agy) 环境。';
+let updateInfo = null;
+let lastSized = { w: 0, h: 0 };
+
+function api() {
+  return window.pywebview && window.pywebview.api ? window.pywebview.api : null;
+}
+
+function esc(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function barTier(pct) {
+  if (pct <= 20) return 'error';
+  if (pct <= 50) return 'warn';
+  return 'ok';
+}
+
+function barColor(pct) {
+  if (pct <= 20) return '#FB7185';
+  if (pct <= 50) return '#FBBF24';
+  return '#34D399';
+}
+
+function renderSparkline(points, accent) {
+  if (!Array.isArray(points) || points.length < 2) return '';
+  const w = 48, h = 18, pad = 2;
+  const min = Math.min(...points);
+  const max = Math.max(...points);
+  const span = max - min || 1;
+  const coords = points.map((v, i) => {
+    const x = pad + (i / (points.length - 1)) * (w - pad * 2);
+    const y = h - pad - ((v - min) / span) * (h - pad * 2);
+    return [x.toFixed(1), y.toFixed(1)];
+  });
+  const line = coords.map(c => c.join(',')).join(' ');
+  const area = `${pad},${h} ${line} ${w - pad},${h}`;
+  const last = coords[coords.length - 1];
+  const gid = 'g_' + Math.random().toString(36).slice(2, 8);
+  return `<svg class="sparkline" viewBox="0 0 ${w} ${h}">
+    <defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="${accent}" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="${accent}" stop-opacity="0"/>
+    </linearGradient></defs>
+    <polygon points="${area}" fill="url(#${gid})"/>
+    <polyline points="${line}" fill="none" stroke="${accent}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="${last[0]}" cy="${last[1]}" r="2" fill="${accent}"/>
+  </svg>`;
+}
+
+function fmtTime(ts) {
+  if (!ts) return '等待刷新';
+  const d = new Date(ts * 1000);
+  const p = n => String(n).padStart(2, '0');
+  return `更新于 ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+
+function scheduleResize() {
+  requestAnimationFrame(() => {
+    const a = api();
+    if (!a) return;
+    if (settingsOpen) {
+      if (lastSized.w !== 428 || lastSized.h !== 600) {
+        lastSized = { w: 428, h: 600 };
+        a.resize_to_content(428, 600);
+      }
+      return;
+    }
+    const root = document.getElementById('app');
+    if (!root) return;
+    const isCompact = appState && appState.config && appState.config.compact_mode;
+    const w = isCompact ? Math.ceil(root.scrollWidth) + 2 : 356;
+    const h = isCompact ? 46 : Math.min(720, Math.ceil(root.offsetHeight));
+    if (Math.abs(w - lastSized.w) > 1 || Math.abs(h - lastSized.h) > 1) {
+      lastSized = { w, h };
+      a.resize_to_content(w, h);
+    }
+  });
+}
+
+function renderFull() {
+  const cfg = appState.config || {};
+  const statuses = appState.statuses || [];
+  const refreshing = !!appState.refreshing;
+
+  const cardsHtml = statuses.map(st => {
+    const accent = ACCENTS[st.key] || '#38BDF8';
+    const hlClass = st.state === 'error' ? 'error' : (st.state === 'warn' ? 'warn' : (st.is_balance && st.state === 'ok' ? 'accent' : ''));
+    const spark = renderSparkline(st.sparkline, accent);
+    const pills = [];
+    if (st.tokens_text) pills.push(`<span class="meta-pill token">${esc(st.tokens_text)}</span>`);
+    if (st.daily_spend_text) pills.push(`<span class="meta-pill spend">${esc(st.daily_spend_text)}</span>`);
+
+    const barsHtml = (st.bars || []).map(b => {
+      const pct = Math.max(0, Math.min(100, Number(b.remaining_pct || 0)));
+      const tier = barTier(pct);
+      return `<div>
+        <div class="bar-meta">
+          <div class="bar-left">
+            <span class="bar-label">${esc(b.label)}</span>
+            <span class="bar-pct" style="color:${barColor(pct)}">${pct.toFixed(0)}%</span>
+          </div>
+          <span class="bar-detail">${esc(b.detail || '')}</span>
+        </div>
+        <div class="bar-track"><div class="bar-fill ${tier}" style="width:${pct.toFixed(1)}%"></div></div>
+      </div>`;
+    }).join('');
+
+    return `<div class="card" style="--card-accent:${accent}">
+      <div class="card-top">
+        <div class="card-title-wrap">
+          <span class="provider-dot"></span>
+          <span class="provider-name">${esc(st.name)}</span>
+          ${st.badge ? `<span class="badge">${esc(st.badge)}</span>` : ''}
+        </div>
+        <div class="headline-wrap">
+          ${spark}
+          <span class="headline ${hlClass}">${esc(st.headline)}</span>
+        </div>
+      </div>
+      ${st.subtext ? `<div class="subtext ${st.state === 'error' ? 'error' : ''}" title="${esc(st.subtext)}">${esc(st.subtext)}</div>` : ''}
+      ${pills.length ? `<div class="meta-pills">${pills.join('')}</div>` : ''}
+      ${barsHtml ? `<div class="bars">${barsHtml}</div>` : ''}
+    </div>`;
+  }).join('');
+
+  return `<div class="full-shell">
+    <div class="header">
+      <div class="brand pywebview-drag-region">
+        <div class="brand-logo">${ICONS.spark}</div>
+        <span class="brand-title">AI 额度监控</span>
+        <span class="live-dot"></span>
+        ${appState.click_through ? `<span class="hud-tag">穿透中</span>` : ''}
+      </div>
+      <div class="actions">
+        <button class="icon-btn ${cfg.always_on_top ? 'active' : ''}" title="置顶开关" onclick="act('toggle_topmost')">${ICONS.pin}</button>
+        <button class="icon-btn" title="精简悬浮条 (Alt+Shift+Q)" onclick="act('toggle_compact')">${ICONS.minimize}</button>
+        <button class="icon-btn ${appState.click_through ? 'active' : ''}" title="HUD 点击穿透 (Alt+T)" onclick="act('toggle_click_through')">${ICONS.ghost}</button>
+        <button class="icon-btn ${refreshing ? 'spin' : ''}" title="立即刷新" onclick="act('refresh')">${ICONS.refresh}</button>
+        <button class="icon-btn" title="设置与令牌向导" onclick="openSettingsModal()">${ICONS.settings}</button>
+        <button class="icon-btn danger" title="隐藏到托盘 (Alt+Q)" onclick="act('hide_to_tray')">${ICONS.close}</button>
+      </div>
+    </div>
+    <div class="cards">${cardsHtml}</div>
+    <div class="footer pywebview-drag-region">
+      <span id="foot-left">${refreshing ? '正在刷新数据...' : fmtTime(appState.last_updated)}</span>
+      <div class="footer-right">
+        <span id="foot-right"></span>
+        <span class="kbd-hint">Alt+Q</span>
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderCompact() {
+  const statuses = appState.statuses || [];
+  const refreshing = !!appState.refreshing;
+  const items = statuses.map((st, idx) => {
+    const accent = st.state === 'error' ? '#FB7185' : (st.state === 'warn' ? '#FBBF24' : (ACCENTS[st.key] || '#38BDF8'));
+    const valCls = st.state === 'error' ? 'error' : (st.state === 'warn' ? 'warn' : '');
+    return `${idx > 0 ? '<span class="compact-sep"></span>' : ''}
+      <span class="compact-item">
+        <span class="provider-dot" style="background:${accent};box-shadow:0 0 6px ${accent}"></span>
+        <span class="compact-name">${esc(SHORT_NAMES[st.key] || st.name)}</span>
+        <span class="compact-val ${valCls}">${esc(st.compact_text)}</span>
+      </span>`;
+  }).join('');
+
+  return `<div class="compact-shell">
+    <div class="compact-items pywebview-drag-region">${items}</div>
+    <div class="actions">
+      <button class="icon-btn ${refreshing ? 'spin' : ''}" title="立即刷新" onclick="act('refresh')">${ICONS.refresh}</button>
+      <button class="icon-btn" title="展开完整卡片" onclick="act('toggle_compact')">${ICONS.expand}</button>
+      <button class="icon-btn danger" title="隐藏到托盘" onclick="act('hide_to_tray')">${ICONS.close}</button>
+    </div>
+  </div>`;
+}
+
+function secretField(label, key, placeholder = '') {
+  return `<div class="field">
+    <label>${esc(label)}</label>
+    <div class="input-wrap">
+      <input class="input" type="password" id="cfg_${key}" value="${esc(draftCfg[key] || '')}" placeholder="${esc(placeholder)}" oninput="draftCfg['${key}']=this.value" />
+      <button class="icon-btn" type="button" title="显示/隐藏" onclick="toggleEye('cfg_${key}')">${ICONS.eye}</button>
+    </div>
+  </div>`;
+}
+
+function textField(label, key, placeholder = '') {
+  return `<div class="field">
+    <label>${esc(label)}</label>
+    <input class="input" type="text" id="cfg_${key}" value="${esc(draftCfg[key] || '')}" placeholder="${esc(placeholder)}" oninput="draftCfg['${key}']=this.value" />
+  </div>`;
+}
+
+function switchRow(title, sub, key) {
+  return `<div class="switch-row">
+    <div>
+      <div class="switch-label">${esc(title)}</div>
+      ${sub ? `<div class="switch-sub">${esc(sub)}</div>` : ''}
+    </div>
+    <label class="switch">
+      <input type="checkbox" ${draftCfg[key] ? 'checked' : ''} onchange="draftCfg['${key}']=this.checked" />
+      <span class="slider"></span>
+    </label>
+  </div>`;
+}
+
+function renderSettings() {
+  const allProvs = (appState && appState.all_providers) || [];
+  const enabled = new Set(draftCfg.enabled_providers || []);
+  let body = '';
+
+  if (settingsTab === 'tokens') {
+    const chips = allProvs.map(p =>
+      `<button type="button" class="chip ${enabled.has(p.key) ? 'on' : ''}" onclick="toggleProvider('${p.key}')">${esc(p.name)}</button>`
+    ).join('');
+
+    body = `
+      <div class="panel">
+        <div class="panel-title">一键检测与安装令牌（Codex / 反重力）</div>
+        <div class="scan-box">${esc(scanOutput)}</div>
+        <div class="wizard-btns">
+          <button type="button" class="btn cyan" onclick="doScan()">自动扫描本机凭证</button>
+          <button type="button" class="btn emerald" onclick="act('install_codex')">安装 / 登录 Codex</button>
+          <button type="button" class="btn violet" onclick="act('install_agy')">安装 / 登录反重力</button>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">启用的监控卡片（点击开关）</div>
+        <div class="chips">${chips}</div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">核心平台凭证</div>
+        ${secretField('DeepSeek API Key', 'deepseek_api_key', 'sk-...')}
+        ${textField('Codex auth.json 路径', 'codex_auth_path', '~/.codex/auth.json')}
+        ${secretField('Codex 手动 Token（可选）', 'codex_access_token', '留空则自动读取 auth.json')}
+      </div>
+      <div class="panel">
+        <div class="panel-title">扩展 API 平台（按需启用）</div>
+        ${secretField('OpenRouter API Key', 'openrouter_api_key', 'sk-or-v1-...')}
+        ${secretField('硅基流动 SiliconFlow API Key', 'siliconflow_api_key', 'sk-...')}
+        ${textField('中转站地址 (One API / New API)', 'oneapi_base_url', 'https://api.example.com')}
+        ${secretField('中转站令牌 (Token)', 'oneapi_token', 'sk-...')}
+      </div>`;
+  } else if (settingsTab === 'display') {
+    body = `
+      <div class="panel">
+        <div class="panel-title">悬浮与显隐行为</div>
+        ${switchRow('悬浮窗置顶', '始终保持在最前层', 'always_on_top')}
+        ${switchRow('仅在桌面 / AI 软件前台时显示', '反重力 / DSH / Codex / 桌面自动显示，切其他软件隐藏', 'auto_hide_by_foreground')}
+        ${switchRow('仿 QQ 贴边自动隐藏', '拖到屏幕左/右/顶部边缘后自动收起，碰边滑出', 'edge_auto_hide')}
+        ${switchRow('HUD 鼠标点击穿透', '半透明不挡操作，按 Alt+T 或托盘菜单关闭', 'click_through')}
+      </div>
+      <div class="panel">
+        <div class="panel-title">透明度与刷新</div>
+        <div class="range-row">
+          <span class="switch-sub">透明度</span>
+          <input type="range" min="0.5" max="1.0" step="0.01" value="${draftCfg.opacity}" oninput="draftCfg.opacity=parseFloat(this.value);document.getElementById('op-val').textContent=Math.round(this.value*100)+'%'" />
+          <span id="op-val" class="kbd-hint">${Math.round((draftCfg.opacity || 0.96) * 100)}%</span>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label>自动刷新间隔 (秒)</label>
+            <input class="input" type="number" min="15" value="${draftCfg.refresh_interval_sec}" oninput="draftCfg.refresh_interval_sec=parseInt(this.value||'60',10)" />
+          </div>
+          <div class="field">
+            <label>低额度预警阈值 (%)</label>
+            <input class="input" type="number" min="1" max="90" value="${draftCfg.notify_low_quota_pct}" oninput="draftCfg.notify_low_quota_pct=parseInt(this.value||'15',10)" />
+          </div>
+        </div>
+        ${switchRow('低余额 / 低额度 & 重置系统通知', '余额低于阈值或 5 小时窗口重置回血时弹窗提醒', 'notify_enabled')}
+        <div class="field">
+          <label>人民币低余额提醒阈值 (¥)</label>
+          <input class="input" type="number" step="0.5" min="0" value="${draftCfg.notify_low_balance_cny}" oninput="draftCfg.notify_low_balance_cny=parseFloat(this.value||'5')" />
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">全局快捷键</div>
+        <div class="hotkey-list">
+          <div class="hotkey-item"><span>显示 / 隐藏悬浮窗</span><span class="kbd-hint">Alt + Q</span></div>
+          <div class="hotkey-item"><span>切换精简悬浮条</span><span class="kbd-hint">Alt + Shift + Q</span></div>
+          <div class="hotkey-item"><span>开关 HUD 鼠标穿透</span><span class="kbd-hint">Alt + T</span></div>
+        </div>
+      </div>`;
+  } else {
+    let updHtml = '点击下方按钮检查 GitHub 仓库最新版本（保留本地 config.json）。';
+    if (updateInfo) {
+      if (updateInfo.error) updHtml = `检查失败：${updateInfo.error}`;
+      else if (updateInfo.has_update) updHtml = `发现新版本：${updateInfo.remote_sha}\n更新说明：${updateInfo.message}`;
+      else updHtml = `当前已是最新版本 (${updateInfo.remote_sha})：\n${updateInfo.message}`;
+    }
+    body = `
+      <div class="panel">
+        <div class="panel-title">GitHub 自动更新</div>
+        <div class="scan-box">${esc(updHtml)}</div>
+        <div class="wizard-btns">
+          <button type="button" class="btn cyan" onclick="doCheckUpdate()">检查 GitHub 更新</button>
+          ${updateInfo && updateInfo.has_update ? `<button type="button" class="btn primary" onclick="act('run_update')">立即自动更新并重启</button>` : ''}
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">关于 AI 额度监控</div>
+        <div class="scan-box">支持实时监控 DeepSeek、Codex (Plus/Pro + 真实今日 Token)、反重力 (Gemini + Claude)、OpenRouter、硅基流动与 OneAPI 中转站。\n\n仓库：github.com/Deity-Weird/ai-quota-monitor</div>
+      </div>`;
+  }
+
+  return `<div class="settings-shell">
+    <div class="header">
+      <div class="brand pywebview-drag-region">
+        <div class="brand-logo">${ICONS.spark}</div>
+        <span class="brand-title">设置与令牌向导</span>
+      </div>
+      <div class="actions">
+        <button class="icon-btn danger" title="关闭设置" onclick="closeSettingsModal()">${ICONS.close}</button>
+      </div>
+    </div>
+    <div class="settings-tabs">
+      <button class="tab-btn ${settingsTab === 'tokens' ? 'active' : ''}" onclick="setTab('tokens')">令牌与平台</button>
+      <button class="tab-btn ${settingsTab === 'display' ? 'active' : ''}" onclick="setTab('display')">显示与提醒</button>
+      <button class="tab-btn ${settingsTab === 'about' ? 'active' : ''}" onclick="setTab('about')">更新与关于</button>
+    </div>
+    <div class="settings-body">${body}</div>
+    <div class="settings-footer">
+      <button type="button" class="btn" onclick="closeSettingsModal()">取消</button>
+      <button type="button" class="btn primary" onclick="saveSettings()">保存并刷新</button>
+    </div>
+  </div>`;
+}
+
+function render() {
+  if (!appState) return;
+  const root = document.getElementById('app');
+  if (settingsOpen) {
+    root.innerHTML = renderSettings();
+  } else if (appState.config && appState.config.compact_mode) {
+    root.innerHTML = renderCompact();
+  } else {
+    root.innerHTML = renderFull();
+  }
+  updateCountdown();
+  scheduleResize();
+}
+
+function updateCountdown() {
+  const el = document.getElementById('foot-right');
+  if (!el || !appState || settingsOpen) return;
+  const rem = Math.max(0, Math.floor((appState.next_refresh_at || 0) - Date.now() / 1000));
+  el.textContent = appState.refreshing ? '同步中...' : (rem > 0 ? `${rem}s 后刷新` : '即将刷新');
+}
+
+function act(name) {
+  const a = api();
+  if (a && typeof a[name] === 'function') a[name]();
+}
+
+function toggleEye(id) {
+  const el = document.getElementById(id);
+  if (el) el.type = el.type === 'password' ? 'text' : 'password';
+}
+
+function setTab(t) {
+  settingsTab = t;
+  render();
+}
+
+function toggleProvider(key) {
+  const list = Array.from(draftCfg.enabled_providers || []);
+  const idx = list.indexOf(key);
+  if (idx >= 0) {
+    if (list.length > 1) list.splice(idx, 1);
+  } else {
+    list.push(key);
+  }
+  draftCfg.enabled_providers = list;
+  render();
+}
+
+async function doScan() {
+  scanOutput = '正在扫描本机 Codex 令牌与反重力 (agy) 环境...';
+  render();
+  const a = api();
+  if (!a) return;
+  try {
+    const res = await a.scan_tokens();
+    const lines = [];
+    if (res.codex_auth_path) {
+      draftCfg.codex_auth_path = res.codex_auth_path;
+      lines.push(res.codex_has_token ? `Codex: 已找到有效凭证 (${res.codex_auth_path})` : 'Codex: 找到 auth.json 但缺少令牌，请点击安装/登录');
+    } else {
+      lines.push('Codex: 未找到 auth.json，可点击「安装 / 登录 Codex」');
+    }
+    lines.push(res.agy_ready ? `反重力: ${res.agy_detail}` : `反重力: ${res.agy_detail}`);
+    if (res.deepseek_env_key && !draftCfg.deepseek_api_key) {
+      draftCfg.deepseek_api_key = res.deepseek_env_key;
+      lines.push('DeepSeek: 已从环境变量自动填入 Key');
+    }
+    scanOutput = lines.join('\n');
+  } catch (e) {
+    scanOutput = '扫描出错：' + e;
+  }
+  render();
+}
+
+async function doCheckUpdate() {
+  updateInfo = { has_update: false, remote_sha: '...', message: '正在连接 GitHub...' };
+  render();
+  const a = api();
+  if (!a) return;
+  updateInfo = await a.check_update();
+  render();
+}
+
+window.openSettingsModal = function () {
+  if (!appState) return;
+  draftCfg = JSON.parse(JSON.stringify(appState.config || {}));
+  settingsOpen = true;
+  const a = api();
+  if (a) a.set_settings_open(true);
+  render();
+};
+
+function closeSettingsModal() {
+  settingsOpen = false;
+  const a = api();
+  if (a) a.set_settings_open(false);
+  render();
+}
+
+async function saveSettings() {
+  const a = api();
+  settingsOpen = false;
+  if (a) {
+    await a.set_settings_open(false);
+    await a.save_settings(draftCfg);
+  }
+  render();
+}
+
+window.onQuotaState = function (state) {
+  appState = state;
+  if (!settingsOpen) render();
+};
+
+window.addEventListener('pywebviewready', async () => {
+  const a = api();
+  if (a) {
+    const s = await a.get_state();
+    window.onQuotaState(s);
+  }
+});
+
+setInterval(updateCountdown, 1000);
+</script>
+</body>
+</html>

@@ -1,8 +1,6 @@
 import ctypes
 import sys
 
-from ui import QuotaMonitorApp
-
 MUTEX_NAME = "Local\\AIQuotaMonitor_SingleInstance_v1"
 ERROR_ALREADY_EXISTS = 183
 
@@ -36,7 +34,13 @@ def main():
         return
     _enable_windows_dpi_awareness()
     try:
-        app = QuotaMonitorApp()
+        try:
+            from web_ui import QuotaWebApp
+            app = QuotaWebApp()
+        except Exception:
+            # Graceful fallback to classic tkinter UI if WebView2 is unavailable
+            from ui import QuotaMonitorApp
+            app = QuotaMonitorApp()
         app.run()
     finally:
         if sys.platform == "win32" and mutex:

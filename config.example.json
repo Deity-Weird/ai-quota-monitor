@@ -7,12 +7,27 @@
   "gemini_access_token": "",
   "gemini_project_id": "",
   "gemini_api_key": "",
+  "openrouter_api_key": "",
+  "siliconflow_api_key": "",
+  "oneapi_base_url": "",
+  "oneapi_token": "",
+  "oneapi_user_id": "",
+  "enabled_providers": [
+    "deepseek",
+    "codex",
+    "gemini",
+    "claude"
+  ],
   "refresh_interval_sec": 60,
   "always_on_top": true,
   "auto_hide_by_foreground": true,
   "edge_auto_hide": true,
+  "click_through": false,
   "opacity": 0.96,
   "compact_mode": false,
   "window_x": -1,
-  "window_y": -1
+  "window_y": -1,
+  "notify_enabled": true,
+  "notify_low_balance_cny": 5.0,
+  "notify_low_quota_pct": 15
 }
