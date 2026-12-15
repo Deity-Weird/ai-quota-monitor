@@ -1,0 +1,17 @@
+{
+  "deepseek_api_key": "",
+  "codex_auth_path": "",
+  "codex_access_token": "",
+  "codex_account_id": "",
+  "gemini_oauth_path": "",
+  "gemini_access_token": "",
+  "gemini_project_id": "",
+  "gemini_api_key": "",
+  "refresh_interval_sec": 60,
+  "always_on_top": true,
+  "auto_hide_by_foreground": true,
+  "opacity": 0.96,
+  "compact_mode": false,
+  "window_x": -1,
+  "window_y": -1
+}
