@@ -86,6 +86,8 @@ SWP_FRAMECHANGED = 0x0020
 SW_HIDE = 0
 SW_SHOWNOACTIVATE = 4
 SW_SHOW = 5
+WM_NCLBUTTONDOWN = 0x00A1
+HTCAPTION = 2
 
 DWMWA_WINDOW_CORNER_PREFERENCE = 33
 DWMWA_BORDER_COLOR = 34
@@ -337,6 +339,18 @@ class QuotaWebApp:
 
     def hide_to_tray(self) -> dict:
         self.hide_window()
+        return {"ok": True}
+
+    def start_native_drag(self) -> dict:
+        """Hand off dragging directly to Windows DWM (silky-smooth native drag)."""
+        if sys.platform != "win32" or not self._hwnd:
+            return {"ok": False}
+        self._edge_tucked = False
+        self._edge_outside_ticks = 0
+        self._moving_ticks = 1
+        user32 = ctypes.windll.user32
+        user32.ReleaseCapture()
+        user32.PostMessageW(self._hwnd, WM_NCLBUTTONDOWN, HTCAPTION, 0)
         return {"ok": True}
 
     def resize_to_content(self, width: int, height: int) -> dict:

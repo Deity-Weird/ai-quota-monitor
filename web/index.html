@@ -97,7 +97,14 @@
     gap: 8px;
     flex: 1;
     min-width: 0;
-    cursor: move;
+  }
+
+  .header, .footer, .compact-items, .grip {
+    cursor: grab;
+  }
+
+  .header:active, .footer:active, .compact-items:active, .grip:active {
+    cursor: grabbing;
   }
 
   .brand-title {
@@ -929,7 +936,7 @@ function renderFull() {
 
   return `<div class="full-shell">
     <div class="header">
-      <div class="brand-group pywebview-drag-region">
+      <div class="brand-group">
         <span class="brand-title">AI Quota</span>
         <button class="header-mini-btn" title="设置与令牌" onclick="openSettingsModal()">${ICONS.settings}</button>
         <button class="header-mini-btn update-ok" title="检查 GitHub 更新" onclick="openUpdateTab()">${ICONS.upCircle}</button>
@@ -947,7 +954,7 @@ function renderFull() {
       </div>
     </div>
     <div class="cards">${cardsHtml}</div>
-    <div class="footer pywebview-drag-region">
+    <div class="footer">
       <span id="foot-left">${refreshing ? '正在刷新数据...' : fmtTime(appState.last_updated)}</span>
       <div class="footer-right">
         <span id="foot-right"></span>
@@ -972,7 +979,7 @@ function renderCompact() {
   }).join('');
 
   return `<div class="compact-shell">
-    <div class="compact-items pywebview-drag-region">${items}</div>
+    <div class="compact-items">${items}</div>
     <div class="pill-group">
       <button class="pill-btn ${refreshing ? 'spin' : ''}" title="立即刷新" onclick="act('refresh')">${ICONS.refresh}</button>
       <button class="pill-btn" title="展开完整卡片" onclick="act('toggle_compact')">${ICONS.expand}</button>
@@ -1112,7 +1119,7 @@ function renderSettings() {
 
   return `<div class="settings-shell">
     <div class="header">
-      <div class="brand-group pywebview-drag-region">
+      <div class="brand-group">
         <span class="brand-title">AI Quota · 设置</span>
       </div>
       <div class="pill-group">
@@ -1266,6 +1273,18 @@ window.addEventListener('pywebviewready', async () => {
   if (a) {
     const s = await a.get_state();
     window.onQuotaState(s);
+  }
+});
+
+// Native Windows DWM full-surface dragging (silky smooth everywhere except interactive controls)
+document.addEventListener('mousedown', (e) => {
+  if (e.button !== 0) return;
+  const interactive = e.target.closest('button, input, textarea, select, a, label, .status-pill, .chip, .tab-btn, .switch, .pill-btn, .fab-btn, .header-mini-btn');
+  if (interactive) return;
+  const a = api();
+  if (a && typeof a.start_native_drag === 'function') {
+    e.preventDefault();
+    a.start_native_drag();
   }
 });
 
