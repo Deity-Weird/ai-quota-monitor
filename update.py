@@ -1,7 +1,7 @@
 """Auto-updater for AI Quota Monitor from GitHub (Deity-Weird/ai-quota-monitor).
 
 Supports both Git-cloned workspaces and plain ZIP-extracted folders.
-Never touches local config.json or .venv/.
+Never touches local config.json, history.json, or .venv/.
 """
 
 import argparse
@@ -12,11 +12,10 @@ import shutil
 import subprocess
 import sys
 import time
+import urllib.request
 import zipfile
 from pathlib import Path
-from typing import Optional, Tuple
-
-import requests
+from typing import Tuple
 
 APP_DIR = Path(__file__).resolve().parent
 PYTHONW = APP_DIR / ".venv" / "Scripts" / "pythonw.exe"
@@ -28,7 +27,31 @@ GITHUB_BRANCH = "main"
 GITHUB_API_COMMIT = f"https://api.github.com/repos/{GITHUB_REPO}/commits/{GITHUB_BRANCH}"
 GITHUB_ZIP_URL = f"https://github.com/{GITHUB_REPO}/archive/refs/heads/{GITHUB_BRANCH}.zip"
 
-PROTECTED_NAMES = {"config.json", ".venv", ".git", "__pycache__", ".version_sha"}
+PROTECTED_NAMES = {"config.json", "history.json", ".venv", ".git", "__pycache__", ".version_sha"}
+
+
+def _http_get_bytes(url: str, headers: dict, timeout: int = 20, retries: int = 3) -> bytes:
+    """HTTP GET with retries (works with requests if available, or stdlib urllib)."""
+    last_err = None
+    try:
+        import requests
+    except Exception:
+        requests = None
+
+    for attempt in range(retries):
+        try:
+            if requests is not None:
+                r = requests.get(url, headers=headers, timeout=timeout)
+                r.raise_for_status()
+                return r.content
+            req = urllib.request.Request(url, headers=headers)
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                return resp.read()
+        except Exception as e:
+            last_err = e
+            if attempt < retries - 1:
+                time.sleep(0.8 * (attempt + 1))
+    raise last_err or RuntimeError("HTTP request failed")
 
 
 def get_local_sha() -> str:
@@ -54,13 +77,13 @@ def get_local_sha() -> str:
 
 def get_remote_commit() -> Tuple[str, str, str]:
     """Returns (sha, short_message, date_iso)."""
-    r = requests.get(
+    raw = _http_get_bytes(
         GITHUB_API_COMMIT,
         headers={"Accept": "application/vnd.github+json", "User-Agent": "ai-quota-monitor-updater"},
         timeout=15,
+        retries=3,
     )
-    r.raise_for_status()
-    data = r.json()
+    data = json.loads(raw.decode("utf-8"))
     sha = str(data.get("sha") or "").strip()
     commit = data.get("commit") or {}
     msg = str(commit.get("message") or "").splitlines()[0].strip()
@@ -79,11 +102,14 @@ def check_for_update() -> Tuple[bool, str, str, str]:
 
 
 def _stop_running_instances() -> None:
+    """Stop only main.py and watcher.py — NEVER kill update.py itself!"""
     if sys.platform != "win32":
         return
+    own_pid = os.getpid()
     ps = (
+        f"$own = {own_pid}; "
         "Get-CimInstance Win32_Process -Filter \"Name='pythonw.exe'\" | "
-        "Where-Object { $_.CommandLine -like '*ai-quota-monitor*' } | "
+        "Where-Object { $_.ProcessId -ne $own -and ($_.CommandLine -like '*ai-quota-monitor*main.py*' -or $_.CommandLine -like '*ai-quota-monitor*watcher.py*') } | "
         "ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"
     )
     subprocess.run(
@@ -111,9 +137,13 @@ def _update_via_git() -> bool:
 
 
 def _update_via_zip(remote_sha: str) -> None:
-    r = requests.get(GITHUB_ZIP_URL, timeout=30)
-    r.raise_for_status()
-    with zipfile.ZipFile(io.BytesIO(r.content)) as zf:
+    content = _http_get_bytes(
+        GITHUB_ZIP_URL,
+        headers={"User-Agent": "ai-quota-monitor-updater"},
+        timeout=35,
+        retries=3,
+    )
+    with zipfile.ZipFile(io.BytesIO(content)) as zf:
         members = zf.namelist()
         if not members:
             raise RuntimeError("Downloaded archive is empty")
@@ -140,11 +170,6 @@ def perform_update(restart: bool = True, force: bool = False) -> str:
     if not has_update and not force:
         return f"已是最新版本 ({remote_sha[:7]})：{msg}"
 
-    old_req = ""
-    req_path = APP_DIR / "requirements.txt"
-    if req_path.is_file():
-        old_req = req_path.read_text(encoding="utf-8", errors="ignore")
-
     if restart:
         _stop_running_instances()
 
@@ -157,8 +182,9 @@ def perform_update(restart: bool = True, force: bool = False) -> str:
     if not used_git:
         _update_via_zip(remote_sha)
 
-    new_req = req_path.read_text(encoding="utf-8", errors="ignore") if req_path.is_file() else ""
-    if new_req != old_req and PIP_EXE.is_file():
+    # Always ensure requirements are up to date (fast no-op if already satisfied)
+    req_path = APP_DIR / "requirements.txt"
+    if req_path.is_file() and PIP_EXE.is_file():
         subprocess.run([str(PIP_EXE), "install", "--quiet", "-r", str(req_path)], cwd=str(APP_DIR), check=False)
 
     if restart:
