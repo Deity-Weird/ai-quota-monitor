@@ -73,6 +73,7 @@ GWL_EXSTYLE = -20
 WS_EX_LAYERED = 0x00080000
 WS_EX_TRANSPARENT = 0x00000020
 WS_EX_TOOLWINDOW = 0x00000080
+WS_EX_APPWINDOW = 0x00040000
 LWA_ALPHA = 0x00000002
 
 HWND_TOPMOST = -1
@@ -213,18 +214,30 @@ def _apply_window_styles(hwnd: int, opacity: float, click_through: bool, topmost
         return
     user32 = ctypes.windll.user32
     ex_style = user32.GetWindowLongW(hwnd, GWL_EXSTYLE)
-    ex_style |= WS_EX_LAYERED | WS_EX_TOOLWINDOW
+    new_ex_style = (ex_style | WS_EX_LAYERED | WS_EX_TOOLWINDOW) & ~WS_EX_APPWINDOW
     if click_through:
-        ex_style |= WS_EX_TRANSPARENT
+        new_ex_style |= WS_EX_TRANSPARENT
     else:
-        ex_style &= ~WS_EX_TRANSPARENT
-    user32.SetWindowLongW(hwnd, GWL_EXSTYLE, ex_style)
+        new_ex_style &= ~WS_EX_TRANSPARENT
+
+    # Windows taskbar only removes an already-visible window when it is hidden
+    # before applying WS_EX_TOOLWINDOW & clearing WS_EX_APPWINDOW, then shown again.
+    need_taskbar_refresh = ((ex_style & WS_EX_TOOLWINDOW) == 0) or ((ex_style & WS_EX_APPWINDOW) != 0)
+    was_visible = bool(user32.IsWindowVisible(hwnd))
+    if need_taskbar_refresh and was_visible:
+        user32.ShowWindowAsync(hwnd, SW_HIDE)
+        time.sleep(0.04)
+
+    user32.SetWindowLongW(hwnd, GWL_EXSTYLE, new_ex_style)
 
     eff_alpha = max(0.35, min(1.0, opacity * (0.78 if click_through else 1.0)))
     user32.SetLayeredWindowAttributes(hwnd, 0, int(eff_alpha * 255), LWA_ALPHA)
 
     insert_after = HWND_TOPMOST if topmost else HWND_NOTOPMOST
-    user32.SetWindowPos(hwnd, insert_after, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_FRAMECHANGED)
+    flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_FRAMECHANGED
+    if need_taskbar_refresh and was_visible:
+        user32.ShowWindowAsync(hwnd, SW_SHOWNOACTIVATE)
+    user32.SetWindowPos(hwnd, insert_after, 0, 0, 0, 0, flags)
 
 
 def _load_tray_image() -> Image.Image:
