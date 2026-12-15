@@ -2,7 +2,7 @@
 
 import json
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
@@ -60,6 +60,67 @@ def get_codex_today_tokens() -> Tuple[int, int, int]:
             output_all += int(last_usage.get("output_tokens") or 0)
 
     return total_all, input_all, output_all
+
+
+def get_antigravity_today_tokens() -> Dict[str, Tuple[int, int, int]]:
+    """Scan ~/.gemini/antigravity/brain/*/.system_generated/logs/transcript.jsonl for today's tokens.
+
+    Returns {'gemini': (total, input, output), 'claude': (total, input, output)}.
+    """
+    res = {"gemini": [0, 0, 0], "claude": [0, 0, 0]}
+    brain_dir = Path.home() / ".gemini" / "antigravity" / "brain"
+    if not brain_dir.is_dir():
+        return {"gemini": (0, 0, 0), "claude": (0, 0, 0)}
+
+    today_local = datetime.now().date()
+    # Only scan transcript files modified within the last 36 hours for speed
+    cutoff_ts = time.time() - 36 * 3600
+
+    for fp in brain_dir.glob("*/.system_generated/logs/transcript.jsonl"):
+        try:
+            if fp.stat().st_mtime < cutoff_ts:
+                continue
+            with open(fp, "r", encoding="utf-8", errors="ignore") as f:
+                for line in f:
+                    if '"input_tokens"' not in line:
+                        continue
+                    try:
+                        d = json.loads(line)
+                    except Exception:
+                        continue
+                    ts_str = str(d.get("created_at") or "").strip()
+                    if not ts_str:
+                        continue
+                    try:
+                        s = ts_str[:-1] + "+00:00" if ts_str.endswith("Z") else ts_str
+                        dt = datetime.fromisoformat(s)
+                        if dt.tzinfo is None:
+                            dt = dt.replace(tzinfo=timezone.utc)
+                        if dt.astimezone().date() != today_local:
+                            continue
+                    except Exception:
+                        continue
+
+                    model = str(d.get("model") or "").lower()
+                    in_tok = int(d.get("input_tokens") or 0) + int(d.get("cache_read_tokens") or 0)
+                    out_tok = int(d.get("output_tokens") or 0)
+                    tot_tok = in_tok + out_tok
+                    if tot_tok <= 0:
+                        continue
+
+                    if "claude" in model:
+                        bucket = res["claude"]
+                    elif "gemini" in model:
+                        bucket = res["gemini"]
+                    else:
+                        continue
+                    bucket[0] += tot_tok
+                    bucket[1] += in_tok
+                    bucket[2] += out_tok
+        except Exception:
+            continue
+
+    return {k: (v[0], v[1], v[2]) for k, v in res.items()}
 
 
 def _load_history() -> dict:

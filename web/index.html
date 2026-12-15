@@ -997,27 +997,27 @@ function renderFull() {
     </div>`;
   }).join('');
 
-  // 4. Bottom "今日用量" Card (Codex real tokens + trend bars)
-  const codexSt = statuses.find(s => s.key === 'codex');
-  const dsSt = statuses.find(s => s.key === 'deepseek');
-  const tokParsed = parseCodexTokens(codexSt ? codexSt.tokens_text : '');
-  const bigNum = tokParsed ? tokParsed.total : (dsSt ? dsSt.headline : active.headline);
-  const bigUnit = tokParsed ? 'Token' : (dsSt ? 'DeepSeek 余额' : '');
+  // 4. Bottom "今日用量" Card — dynamically follows the currently selected provider!
+  const activeShort = SHORT_NAMES[active.key] || active.name;
+  const tokParsed = parseCodexTokens(active.tokens_text || '');
+  const isEst = (active.tokens_text || '').includes('估算');
+  const bigNum = tokParsed ? tokParsed.total : (active.is_balance ? active.headline : '0');
+  const bigUnit = tokParsed ? (isEst ? '估算 Token' : 'Token') : (active.badge || '');
 
   const rightRows = tokParsed
     ? `<div class="ub-row"><span class="ub-left"><span class="dot" style="background:#3B82F6"></span>输入</span><span class="ub-val">${esc(tokParsed.inp)}</span></div>
        <div class="ub-row"><span class="ub-left"><span class="dot" style="background:#10B981"></span>输出</span><span class="ub-val">${esc(tokParsed.out)}</span></div>`
-    : `<div class="ub-row"><span class="ub-left"><span class="dot" style="background:#3B82F6"></span>DeepSeek</span><span class="ub-val">${esc(dsSt ? dsSt.headline : '--')}</span></div>
+    : `<div class="ub-row"><span class="ub-left"><span class="dot" style="background:#3B82F6"></span>当前</span><span class="ub-val">${esc(active.headline)}</span></div>
        <div class="ub-row"><span class="ub-left"><span class="dot" style="background:#10B981"></span>今日消耗</span><span class="ub-val">${esc(active.daily_spend_text || '暂无')}</span></div>`;
 
-  const sparkPts = (active.sparkline && active.sparkline.length >= 2) ? active.sparkline : (codexSt && codexSt.sparkline ? codexSt.sparkline : []);
+  const sparkPts = (active.sparkline && active.sparkline.length >= 2) ? active.sparkline : [];
 
   return `<div class="full-shell">
     <div class="header">
       <div class="header-title">
         <span>当前查看</span>
         <span class="header-sep">·</span>
-        <span>${esc(SHORT_NAMES[active.key] || active.name)}</span>
+        <span>${esc(activeShort)}</span>
         ${appState.click_through ? `<span class="hud-pill">穿透</span>` : ''}
       </div>
       <div class="header-actions">
@@ -1035,8 +1035,8 @@ function renderFull() {
       <div class="soft-card">${snapRows}</div>
       <div class="soft-card">
         <div class="usage-header">
-          <span>${tokParsed ? '今日 Codex 用量' : '余额与消耗'}</span>
-          <span>${esc(active.daily_spend_text || (dsSt ? dsSt.headline : ''))}</span>
+          <span>今日 ${esc(activeShort)} 用量</span>
+          <span>${esc(active.daily_spend_text || active.badge || '')}</span>
         </div>
         <div class="usage-main">
           <div class="usage-big-wrap">
@@ -1047,7 +1047,7 @@ function renderFull() {
         </div>
         <div class="divider"></div>
         <div class="usage-header">
-          <span>用量活动</span>
+          <span>${esc(activeShort)} 用量活动</span>
           <span>实时趋势</span>
         </div>
         ${renderActivityBars(sparkPts)}
