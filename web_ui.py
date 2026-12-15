@@ -353,6 +353,22 @@ class QuotaWebApp:
             pass
         return {"ok": True}
 
+    def _refresh_dock_state_from_pos(self) -> None:
+        if not self._hwnd or not self.cfg.edge_auto_hide:
+            self._docked_edge = None
+            return
+        wx, wy, ww, _ = _get_window_rect(self._hwnd)
+        ml, mt, mr, _ = _get_monitor_work_area(self._hwnd)
+        snap_px = 28
+        if wx <= ml + snap_px:
+            self._docked_edge = "left"
+        elif wx + ww >= mr - snap_px:
+            self._docked_edge = "right"
+        elif wy <= mt + snap_px:
+            self._docked_edge = "top"
+        else:
+            self._docked_edge = None
+
     def save_settings(self, patch: dict) -> dict:
         valid = set(AppConfig.__dataclass_fields__.keys())
         for k, v in (patch or {}).items():
@@ -363,6 +379,8 @@ class QuotaWebApp:
         if not self.cfg.edge_auto_hide and self._edge_tucked:
             self._untuck_from_edge(animate=True)
             self._docked_edge = None
+        elif self.cfg.edge_auto_hide:
+            self._refresh_dock_state_from_pos()
         _apply_win11_rounded(self._hwnd, light=(self.cfg.theme == "light"))
         _apply_window_styles(self._hwnd, self.cfg.opacity, self.cfg.click_through, self.cfg.always_on_top)
         self.trigger_refresh()
@@ -665,6 +683,8 @@ class QuotaWebApp:
         if not self.cfg.edge_auto_hide and self._edge_tucked:
             self._untuck_from_edge(animate=True)
             self._docked_edge = None
+        elif self.cfg.edge_auto_hide:
+            self._refresh_dock_state_from_pos()
         self._push_state()
 
     def _open_settings_from_tray(self) -> None:
