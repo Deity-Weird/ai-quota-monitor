@@ -918,7 +918,10 @@ function scheduleResize() {
     const root = document.getElementById('app');
     if (!root) return;
     const isCompact = appState && appState.config && appState.config.compact_mode;
-    const w = isCompact ? Math.ceil(root.scrollWidth) + 2 : 372;
+    const compactShell = isCompact ? root.querySelector('.compact-shell') : null;
+    const w = isCompact
+      ? Math.ceil((compactShell ? compactShell.getBoundingClientRect().width : root.scrollWidth)) + 2
+      : 372;
     const h = isCompact ? 44 : Math.min(730, Math.ceil(root.offsetHeight));
     if (Math.abs(w - lastSized.w) > 1 || Math.abs(h - lastSized.h) > 1) {
       lastSized = { w, h };

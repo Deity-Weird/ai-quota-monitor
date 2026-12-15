@@ -415,8 +415,8 @@ class QuotaWebApp:
             return {"ok": False}
         try:
             sw, sh = _get_screen_size()
-            w = max(280, min(sw - 40, int(width)))
-            h = max(44, min(sh - 60, int(height)))
+            w = max(240, min(sw - 40, int(width)))
+            h = max(36, min(sh - 60, int(height)))
             self._window.resize(w, h)
             if self._docked_edge and self.cfg.edge_auto_hide:
                 _, _, ww, wh = _get_window_rect(self._hwnd)
@@ -873,6 +873,7 @@ class QuotaWebApp:
             js_api=self,
             width=init_w,
             height=init_h,
+            min_size=(200, 36),
             x=x,
             y=y,
             frameless=True,
