@@ -96,6 +96,8 @@ ai-quota-monitor/
 ├── setup_helper.py      # 本机凭证自动扫描 & 官方安装/登录向导
 ├── watcher.py           # 轻量后台联动守护（打开 AI 软件时自动拉起）
 ├── setup_shortcuts.py   # 图标生成、桌面快捷方式与开机自启配置脚本
+├── update.py            # GitHub 自动检查与更新脚本（兼容 Git 与 ZIP 解压版，保留本地配置）
+├── update.bat           # Windows 一键从 GitHub 更新并重启脚本
 ├── install.bat          # Windows 一键安装与启动脚本
 ├── start.vbs            # 无黑框启动脚本
 ├── start.bat            # 调试启动脚本

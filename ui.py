@@ -2,11 +2,12 @@ import concurrent.futures
 import ctypes
 from ctypes import wintypes
 import os
+import subprocess
 import sys
 import threading
 import time
 import tkinter as tk
-from tkinter import filedialog, ttk
+from tkinter import filedialog, messagebox, ttk
 from typing import Dict, List, Optional, Tuple
 
 from PIL import Image, ImageDraw
@@ -20,6 +21,7 @@ from setup_helper import (
     launch_codex_setup,
     scan_local_credentials,
 )
+from update import check_for_update
 
 # Theme palette (modern dark slate)
 BG_ROOT = "#0B0E14"
@@ -1226,6 +1228,37 @@ class QuotaMonitorApp:
         else:
             self.show_window()
 
+    def check_github_update(self):
+        def _worker():
+            try:
+                has_upd, local_sha, remote_sha, msg = check_for_update()
+                self.root.after(0, lambda: self._on_update_checked(has_upd, local_sha, remote_sha, msg, None))
+            except Exception as e:
+                err = str(e)
+                self.root.after(0, lambda: self._on_update_checked(False, "", "", "", err))
+
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def _on_update_checked(self, has_upd: bool, local_sha: str, remote_sha: str, msg: str, err: Optional[str]):
+        if err:
+            messagebox.showwarning("检查更新失败", f"无法连接 GitHub：\n{err[:160]}", parent=self.root)
+            return
+        if not has_upd:
+            messagebox.showinfo("已是最新版本", f"当前已是最新版本 ({remote_sha[:7]})：\n{msg}", parent=self.root)
+            return
+        ok = messagebox.askyesno(
+            "发现新版本",
+            f"检测到 GitHub 新版本：{remote_sha[:7]}\n更新内容：{msg}\n\n是否立即自动更新并重启？（不会覆盖你的本地 config.json）",
+            parent=self.root,
+        )
+        if ok:
+            app_dir = os.path.dirname(os.path.abspath(__file__))
+            py = os.path.join(app_dir, ".venv", "Scripts", "pythonw.exe")
+            if not os.path.isfile(py):
+                py = sys.executable
+            creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000) if sys.platform == "win32" else 0
+            subprocess.Popen([py, os.path.join(app_dir, "update.py")], cwd=app_dir, creationflags=creationflags)
+
     def _start_tray(self):
         menu = pystray.Menu(
             pystray.MenuItem("显示 / 隐藏悬浮窗", lambda: self.root.after(0, self.toggle_window), default=True),
@@ -1241,6 +1274,7 @@ class QuotaMonitorApp:
             ),
             pystray.MenuItem("切换精简悬浮条", lambda: self.root.after(0, self.toggle_compact)),
             pystray.MenuItem("立即刷新", lambda: self.root.after(0, self.trigger_refresh)),
+            pystray.MenuItem("检查 GitHub 更新...", lambda: self.root.after(0, self.check_github_update)),
             pystray.MenuItem("设置 / 自动安装令牌...", lambda: self.root.after(0, self.open_settings)),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("退出", lambda: self.root.after(0, self.quit_app)),

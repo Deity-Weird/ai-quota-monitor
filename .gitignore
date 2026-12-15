@@ -1,6 +1,7 @@
 .venv/
 __pycache__/
 config.json
+.version_sha
 *.pyc
 *.pyo
 *.log
