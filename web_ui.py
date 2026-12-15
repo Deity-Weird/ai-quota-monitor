@@ -96,11 +96,39 @@ class RECT(ctypes.Structure):
     _fields_ = [("left", wintypes.LONG), ("top", wintypes.LONG), ("right", wintypes.LONG), ("bottom", wintypes.LONG)]
 
 
+class MONITORINFO(ctypes.Structure):
+    _fields_ = [
+        ("cbSize", wintypes.DWORD),
+        ("rcMonitor", RECT),
+        ("rcWork", RECT),
+        ("dwFlags", wintypes.DWORD),
+    ]
+
+
 def _get_screen_size() -> Tuple[int, int]:
     if sys.platform != "win32":
         return 1920, 1080
     user32 = ctypes.windll.user32
     return int(user32.GetSystemMetrics(0)), int(user32.GetSystemMetrics(1))
+
+
+def _get_monitor_work_area(hwnd: int) -> Tuple[int, int, int, int]:
+    """Return (left, top, right, bottom) of the monitor containing hwnd."""
+    if sys.platform != "win32" or not hwnd:
+        sw, sh = _get_screen_size()
+        return 0, 0, sw, sh
+    try:
+        user32 = ctypes.windll.user32
+        hmon = user32.MonitorFromWindow(hwnd, 2)  # MONITOR_DEFAULTTONEAREST
+        mi = MONITORINFO()
+        mi.cbSize = ctypes.sizeof(MONITORINFO)
+        if hmon and user32.GetMonitorInfoW(hmon, ctypes.byref(mi)):
+            r = mi.rcWork
+            return int(r.left), int(r.top), int(r.right), int(r.bottom)
+    except Exception:
+        pass
+    sw, sh = _get_screen_size()
+    return 0, 0, sw, sh
 
 
 def _get_cursor_pos() -> Tuple[int, int]:
@@ -303,11 +331,12 @@ class QuotaWebApp:
             sw, sh = _get_screen_size()
             w = max(280, min(sw - 40, int(width)))
             h = max(44, min(sh - 60, int(height)))
+            self._window.resize(w, h)
             if self._docked_edge and self.cfg.edge_auto_hide:
-                tx, ty = self._edge_coords(self._edge_tucked, w, h)
-                ctypes.windll.user32.SetWindowPos(self._hwnd, 0, tx, ty, w, h, SWP_NOACTIVATE | 0x0004)
-            else:
-                self._window.resize(w, h)
+                _, _, ww, wh = _get_window_rect(self._hwnd)
+                tx, ty = self._edge_coords(self._edge_tucked, ww, wh)
+                ctypes.windll.user32.SetWindowPos(self._hwnd, 0, tx, ty, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | 0x0004)
+                self._last_known_pos = (tx, ty)
         except Exception:
             pass
         return {"ok": True}
@@ -470,16 +499,18 @@ class QuotaWebApp:
         return False
 
     def _edge_coords(self, tucked: bool, ww: int, wh: int) -> Tuple[int, int]:
-        sw, sh = _get_screen_size()
-        peek = 6
-        base_x = max(0, min(sw - ww, self.cfg.window_x if self.cfg.window_x >= 0 else sw - ww - 24))
-        base_y = max(0, min(sh - wh, self.cfg.window_y if self.cfg.window_y >= 0 else 48))
+        ml, mt, mr, mb = _get_monitor_work_area(self._hwnd)
+        peek = 8
+        cur_x = self.cfg.window_x if self.cfg.window_x >= ml else mr - ww - 24
+        cur_y = self.cfg.window_y if self.cfg.window_y >= mt else mt + 48
+        base_x = max(ml, min(mr - ww, cur_x))
+        base_y = max(mt, min(mb - wh, cur_y))
         if self._docked_edge == "right":
-            return (sw - peek if tucked else sw - ww), base_y
+            return (mr - peek if tucked else mr - ww), base_y
         if self._docked_edge == "left":
-            return (-ww + peek if tucked else 0), base_y
+            return (ml - ww + peek if tucked else ml), base_y
         if self._docked_edge == "top":
-            return base_x, (-wh + peek if tucked else 0)
+            return base_x, (mt - wh + peek if tucked else mt)
         return base_x, base_y
 
     def _animate_to(self, tx: int, ty: int, steps: int = 7) -> None:
@@ -495,7 +526,9 @@ class QuotaWebApp:
             cx = int(round(sx + (tx - sx) * ease))
             cy = int(round(sy + (ty - sy) * ease))
             ctypes.windll.user32.SetWindowPos(self._hwnd, 0, cx, cy, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | 0x0004)
+            self._last_known_pos = (cx, cy)
             time.sleep(0.015)
+        self._last_known_pos = (tx, ty)
         self._animating = False
 
     def _tuck_to_edge(self, animate: bool = True) -> None:
@@ -550,24 +583,25 @@ class QuotaWebApp:
                     lbtn_down = bool(ctypes.windll.user32.GetAsyncKeyState(0x01) & 0x8000)
 
                     if (wx, wy) != self._last_known_pos:
+                        # Window moved by user drag (even if mouse button already released before this tick)
                         self._last_known_pos = (wx, wy)
-                        if lbtn_down:
-                            self._moving_ticks = 1
-                            self._edge_tucked = False
-                            self._edge_outside_ticks = 0
+                        self._moving_ticks = 1
+                        self._edge_tucked = False
+                        self._edge_outside_ticks = 0
                     elif self._moving_ticks > 0 and not lbtn_down:
-                        # Drag just finished -> save & snap to edge
+                        # Drag just settled -> snap to monitor edge if within 28px
                         self._moving_ticks = 0
-                        sw, sh = _get_screen_size()
-                        cx = max(0, min(sw - ww, wx))
-                        cy = max(0, min(sh - wh, wy))
+                        ml, mt, mr, mb = _get_monitor_work_area(self._hwnd)
+                        cx = max(ml, min(mr - ww, wx))
+                        cy = max(mt, min(mb - wh, wy))
+                        snap_px = 28
                         if self.cfg.edge_auto_hide:
-                            if cx <= 20:
-                                self._docked_edge, cx = "left", 0
-                            elif cx + ww >= sw - 20:
-                                self._docked_edge, cx = "right", sw - ww
-                            elif cy <= 20:
-                                self._docked_edge, cy = "top", 0
+                            if cx <= ml + snap_px:
+                                self._docked_edge, cx = "left", ml
+                            elif cx + ww >= mr - snap_px:
+                                self._docked_edge, cx = "right", mr - ww
+                            elif cy <= mt + snap_px:
+                                self._docked_edge, cy = "top", mt
                             else:
                                 self._docked_edge = None
                         else:
@@ -579,9 +613,9 @@ class QuotaWebApp:
                         save_config(self.cfg)
 
                     # Edge hover tuck / untuck
-                    if self.cfg.edge_auto_hide and self._docked_edge and not self._settings_open and not lbtn_down:
+                    if self.cfg.edge_auto_hide and self._docked_edge and not self._settings_open and not lbtn_down and self._moving_ticks == 0:
                         px, py = _get_cursor_pos()
-                        margin = 8
+                        margin = 10
                         inside = (wx - margin <= px <= wx + ww + margin) and (wy - margin <= py <= wy + wh + margin)
                         if inside:
                             self._edge_outside_ticks = 0
@@ -659,14 +693,14 @@ class QuotaWebApp:
             _apply_win11_rounded(self._hwnd)
             _apply_window_styles(self._hwnd, self.cfg.opacity, self.cfg.click_through, self.cfg.always_on_top)
             wx, wy, ww, _ = _get_window_rect(self._hwnd)
-            sw, _ = _get_screen_size()
+            ml, mt, mr, _ = _get_monitor_work_area(self._hwnd)
             self._last_known_pos = (wx, wy)
             if self.cfg.edge_auto_hide:
-                if wx <= 4:
+                if wx <= ml + 12:
                     self._docked_edge = "left"
-                elif wx + ww >= sw - 4:
+                elif wx + ww >= mr - 12:
                     self._docked_edge = "right"
-                elif wy <= 4:
+                elif wy <= mt + 12:
                     self._docked_edge = "top"
 
         self._push_state()
