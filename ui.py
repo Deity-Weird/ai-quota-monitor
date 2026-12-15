@@ -937,7 +937,19 @@ class QuotaMonitorApp:
         threading.Thread(target=_worker, daemon=True).start()
 
     def _on_refresh_done(self, results: List[ProviderStatus]):
-        self.statuses = results
+        prev_by_key = {s.key: s for s in self.statuses}
+        merged: List[ProviderStatus] = []
+        for st in results:
+            prev = prev_by_key.get(st.key)
+            # On transient network/timeout error, keep last known good bars & headline
+            is_transient = st.state == "error" and st.headline == "获取失败"
+            if is_transient and prev and prev.state in ("ok", "warn"):
+                base_sub = prev.subtext.split(" · 刷新超时")[0]
+                prev.subtext = f"{base_sub} · 刷新超时，保留上次数据"
+                merged.append(prev)
+            else:
+                merged.append(st)
+        self.statuses = merged
         self._refreshing = False
         self._last_updated = time.time()
         self._next_refresh_at = self._last_updated + self.cfg.refresh_interval_sec

@@ -15,7 +15,20 @@ import requests
 
 from config import AppConfig
 
-HTTP_TIMEOUT = 12
+HTTP_TIMEOUT = 20
+AGY_TIMEOUT = 35
+
+
+def _friendly_error(err: Exception) -> str:
+    msg = str(err)
+    low = msg.lower()
+    if isinstance(err, subprocess.TimeoutExpired) or "timed out" in low or "timeout" in low:
+        return "请求超时，请检查代理或网络"
+    if "proxyerror" in low or "proxy" in low:
+        return "代理连接失败，请检查系统代理"
+    if "max retries exceeded" in low or "connectionerror" in low or "getaddrinfo" in low:
+        return "网络连接失败，请检查代理或网络"
+    return msg[:70]
 
 
 @dataclass
@@ -173,7 +186,7 @@ def fetch_deepseek(cfg: AppConfig) -> ProviderStatus:
             name="DeepSeek",
             badge="API",
             headline="获取失败",
-            subtext=str(e)[:80],
+            subtext=_friendly_error(e),
             compact_text="错误",
             state="error",
             error=str(e),
@@ -227,11 +240,22 @@ def fetch_codex(cfg: AppConfig) -> ProviderStatus:
         headers["ChatGPT-Account-Id"] = account_id
 
     try:
-        resp = requests.get(
-            "https://chatgpt.com/backend-api/wham/usage",
-            headers=headers,
-            timeout=HTTP_TIMEOUT,
-        )
+        resp = None
+        last_exc = None
+        for attempt in range(2):
+            try:
+                resp = requests.get(
+                    "https://chatgpt.com/backend-api/wham/usage",
+                    headers=headers,
+                    timeout=HTTP_TIMEOUT,
+                )
+                break
+            except requests.RequestException as exc:
+                last_exc = exc
+                if attempt == 0:
+                    time.sleep(1.0)
+        if resp is None:
+            raise last_exc or RuntimeError("request failed")
         if resp.status_code in (401, 403):
             return ProviderStatus(
                 key="codex",
@@ -317,7 +341,7 @@ def fetch_codex(cfg: AppConfig) -> ProviderStatus:
             name="Codex (GPT)",
             badge="PLUS/PRO",
             headline="获取失败",
-            subtext=str(e)[:80],
+            subtext=_friendly_error(e),
             compact_text="错误",
             state="error",
             error=str(e),
@@ -752,7 +776,7 @@ def fetch_antigravity(cfg: AppConfig) -> Tuple[ProviderStatus, ProviderStatus]:
                 text=True,
                 encoding="utf-8",
                 errors="replace",
-                timeout=20,
+                timeout=AGY_TIMEOUT,
                 creationflags=creationflags,
             )
             if proc.returncode == 0 and proc.stdout.strip():
@@ -770,10 +794,10 @@ def fetch_antigravity(cfg: AppConfig) -> Tuple[ProviderStatus, ProviderStatus]:
                             _build_agy_group_status("claude", "Claude", claude_grp, now),
                         )
         except Exception as e:
-            err_msg = str(e)[:70]
+            err_msg = _friendly_error(e)
             return (
-                ProviderStatus(key="gemini", name="Gemini", badge="反重力", headline="获取失败", subtext=err_msg, compact_text="错误", state="error", updated_at=now),
-                ProviderStatus(key="claude", name="Claude", badge="反重力", headline="获取失败", subtext=err_msg, compact_text="错误", state="error", updated_at=now),
+                ProviderStatus(key="gemini", name="Gemini", badge="反重力", headline="获取失败", subtext=err_msg, compact_text="错误", state="error", error=str(e), updated_at=now),
+                ProviderStatus(key="claude", name="Claude", badge="反重力", headline="获取失败", subtext=err_msg, compact_text="错误", state="error", error=str(e), updated_at=now),
             )
 
     # Fallback if agy CLI is not installed
