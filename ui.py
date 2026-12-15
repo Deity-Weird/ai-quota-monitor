@@ -452,6 +452,17 @@ class SettingsDialog(tk.Toplevel):
             font=(FONT_FAMILY, 9)
         ).pack(side="left")
 
+        row_edge = tk.Frame(gen, bg=BG_CARD)
+        row_edge.pack(fill="x", pady=(2, 2))
+        edge_var = tk.BooleanVar(value=self.cfg.edge_auto_hide)
+        self._vars["edge_auto_hide"] = edge_var
+        tk.Checkbutton(
+            row_edge, text="贴近屏幕边缘自动收起（仿 QQ 贴边隐藏，鼠标碰边滑出）", variable=edge_var,
+            bg=BG_CARD, fg=TEXT_PRIMARY, selectcolor=BG_INPUT,
+            activebackground=BG_CARD, activeforeground=TEXT_PRIMARY,
+            font=(FONT_FAMILY, 9)
+        ).pack(side="left")
+
         row2 = tk.Frame(gen, bg=BG_CARD)
         row2.pack(fill="x", pady=(6, 2))
         tk.Label(row2, text="窗口透明度", fg=TEXT_SECONDARY, bg=BG_CARD, font=(FONT_FAMILY, 9), width=16, anchor="w").pack(side="left")
@@ -545,6 +556,7 @@ class SettingsDialog(tk.Toplevel):
         self.cfg.refresh_interval_sec = interval
         self.cfg.always_on_top = bool(self._vars["always_on_top"].get())
         self.cfg.auto_hide_by_foreground = bool(self._vars["auto_hide_by_foreground"].get())
+        self.cfg.edge_auto_hide = bool(self._vars["edge_auto_hide"].get())
         self.cfg.opacity = float(self._vars["opacity"].get())
 
         save_config(self.cfg)
@@ -566,9 +578,14 @@ class QuotaMonitorApp:
         self._next_refresh_at = 0.0
         self._drag_x = 0
         self._drag_y = 0
+        self._dragging = False
         self._visible = True
         self._manual_hidden = False
         self._non_target_ticks = 0
+        self._docked_edge: Optional[str] = None  # "left" | "right" | "top" | None
+        self._edge_tucked = False
+        self._edge_outside_ticks = 0
+        self._anim_after_id: Optional[str] = None
         self._own_pid = os.getpid()
         self._settings_win: Optional[SettingsDialog] = None
         self._tray_icon: Optional[pystray.Icon] = None
@@ -595,10 +612,11 @@ class QuotaMonitorApp:
         self._position_window()
         self._start_tray()
 
-        # Start first refresh, periodic tick, and foreground watcher
+        # Start first refresh, periodic tick, foreground watcher, and QQ-style edge dock watcher
         self.trigger_refresh()
         self.root.after(1000, self._tick)
         self.root.after(300, self._check_foreground)
+        self.root.after(120, self._poll_edge_dock)
 
     def _position_window(self):
         self.root.update_idletasks()
@@ -607,19 +625,139 @@ class QuotaMonitorApp:
         ww = self.root.winfo_reqwidth()
         wh = self.root.winfo_reqheight()
 
-        if 0 <= self.cfg.window_x <= sw - 80 and 0 <= self.cfg.window_y <= sh - 60:
+        if 0 <= self.cfg.window_x <= sw - 60 and 0 <= self.cfg.window_y <= sh - 50:
             x, y = self.cfg.window_x, self.cfg.window_y
         else:
             x = sw - ww - 24
             y = 48
         self.root.geometry(f"+{x}+{y}")
+        if self.cfg.edge_auto_hide:
+            self._detect_dock_edge(x, y, ww, sw, snap=False)
 
     def _bind_drag(self, widget):
         widget.bind("<ButtonPress-1>", self._on_drag_start)
         widget.bind("<B1-Motion>", self._on_drag_move)
         widget.bind("<ButtonRelease-1>", self._on_drag_end)
 
+    def _cancel_anim(self):
+        if self._anim_after_id is not None:
+            try:
+                self.root.after_cancel(self._anim_after_id)
+            except Exception:
+                pass
+            self._anim_after_id = None
+
+    def _animate_to(self, target_x: int, target_y: int, steps: int = 7):
+        self._cancel_anim()
+        try:
+            start_x = self.root.winfo_x()
+            start_y = self.root.winfo_y()
+        except tk.TclError:
+            return
+        if abs(target_x - start_x) <= 1 and abs(target_y - start_y) <= 1:
+            self.root.geometry(f"+{int(target_x)}+{int(target_y)}")
+            return
+
+        def _step(i: int):
+            t = i / float(steps)
+            ease = 1.0 - (1.0 - t) ** 3
+            cx = int(round(start_x + (target_x - start_x) * ease))
+            cy = int(round(start_y + (target_y - start_y) * ease))
+            try:
+                self.root.geometry(f"+{cx}+{cy}")
+            except tk.TclError:
+                self._anim_after_id = None
+                return
+            if i < steps:
+                self._anim_after_id = self.root.after(15, lambda: _step(i + 1))
+            else:
+                self._anim_after_id = None
+
+        _step(1)
+
+    def _detect_dock_edge(self, x: int, y: int, ww: int, sw: int, snap: bool = True) -> Tuple[int, int]:
+        threshold = 20 if snap else 4
+        if x <= threshold:
+            self._docked_edge = "left"
+            return (0, max(0, y)) if snap else (x, y)
+        if x + ww >= sw - threshold:
+            self._docked_edge = "right"
+            return (sw - ww, max(0, y)) if snap else (x, y)
+        if y <= threshold:
+            self._docked_edge = "top"
+            return (max(0, min(sw - ww, x)), 0) if snap else (x, y)
+        self._docked_edge = None
+        return x, y
+
+    def _edge_coords(self, tucked: bool) -> Tuple[int, int]:
+        sw = self.root.winfo_screenwidth()
+        sh = self.root.winfo_screenheight()
+        ww = max(self.root.winfo_width(), self.root.winfo_reqwidth())
+        wh = max(self.root.winfo_height(), self.root.winfo_reqheight())
+        peek = 6
+        base_x = max(0, min(sw - ww, self.cfg.window_x if self.cfg.window_x >= 0 else self.root.winfo_x()))
+        base_y = max(0, min(sh - wh, self.cfg.window_y if self.cfg.window_y >= 0 else self.root.winfo_y()))
+
+        if self._docked_edge == "right":
+            return (sw - peek if tucked else sw - ww), base_y
+        if self._docked_edge == "left":
+            return (-ww + peek if tucked else 0), base_y
+        if self._docked_edge == "top":
+            return base_x, (-wh + peek if tucked else 0)
+        return base_x, base_y
+
+    def _tuck_to_edge(self, animate: bool = True):
+        if not self._docked_edge or self._edge_tucked:
+            return
+        self._edge_tucked = True
+        tx, ty = self._edge_coords(tucked=True)
+        if animate:
+            self._animate_to(tx, ty)
+        else:
+            self.root.geometry(f"+{tx}+{ty}")
+
+    def _untuck_from_edge(self, animate: bool = True):
+        if not self._docked_edge or not self._edge_tucked:
+            return
+        self._edge_tucked = False
+        tx, ty = self._edge_coords(tucked=False)
+        if animate:
+            self._animate_to(tx, ty)
+        else:
+            self.root.geometry(f"+{tx}+{ty}")
+
+    def _poll_edge_dock(self):
+        try:
+            if (
+                self.cfg.edge_auto_hide
+                and self._docked_edge
+                and self._visible
+                and not self._dragging
+                and not (self._settings_win and self._settings_win.winfo_exists())
+            ):
+                px, py = self.root.winfo_pointerxy()
+                wx, wy = self.root.winfo_x(), self.root.winfo_y()
+                ww = max(self.root.winfo_width(), self.root.winfo_reqwidth())
+                wh = max(self.root.winfo_height(), self.root.winfo_reqheight())
+                margin = 6
+                inside = (wx - margin <= px <= wx + ww + margin) and (wy - margin <= py <= wy + wh + margin)
+                if inside:
+                    self._edge_outside_ticks = 0
+                    if self._edge_tucked:
+                        self._untuck_from_edge(animate=True)
+                else:
+                    self._edge_outside_ticks += 1
+                    if self._edge_outside_ticks >= 5 and not self._edge_tucked:
+                        self._tuck_to_edge(animate=True)
+        except Exception:
+            pass
+        self.root.after(90, self._poll_edge_dock)
+
     def _on_drag_start(self, event):
+        self._cancel_anim()
+        self._dragging = True
+        self._edge_tucked = False
+        self._edge_outside_ticks = 0
         self._drag_x = event.x_root - self.root.winfo_x()
         self._drag_y = event.y_root - self.root.winfo_y()
 
@@ -629,8 +767,20 @@ class QuotaMonitorApp:
         self.root.geometry(f"+{x}+{y}")
 
     def _on_drag_end(self, _event):
-        self.cfg.window_x = self.root.winfo_x()
-        self.cfg.window_y = self.root.winfo_y()
+        self._dragging = False
+        sw = self.root.winfo_screenwidth()
+        sh = self.root.winfo_screenheight()
+        ww = max(self.root.winfo_width(), self.root.winfo_reqwidth())
+        wh = max(self.root.winfo_height(), self.root.winfo_reqheight())
+        x = max(0, min(sw - ww, self.root.winfo_x()))
+        y = max(0, min(sh - wh, self.root.winfo_y()))
+        if self.cfg.edge_auto_hide:
+            x, y = self._detect_dock_edge(x, y, ww, sw, snap=True)
+        else:
+            self._docked_edge = None
+        self.root.geometry(f"+{x}+{y}")
+        self.cfg.window_x = x
+        self.cfg.window_y = y
         save_config(self.cfg)
 
     def _clear_outer(self):
@@ -644,6 +794,9 @@ class QuotaMonitorApp:
         else:
             self._build_full_ui()
         self.root.update_idletasks()
+        if self._docked_edge and self.cfg.edge_auto_hide:
+            tx, ty = self._edge_coords(tucked=self._edge_tucked)
+            self.root.geometry(f"+{tx}+{ty}")
 
     def _build_compact_ui(self):
         bar = tk.Frame(self.outer, bg=BG_HEADER, padx=12, pady=7)
@@ -983,6 +1136,9 @@ class QuotaMonitorApp:
         def _after_save():
             self.root.attributes("-topmost", self.cfg.always_on_top)
             self.root.attributes("-alpha", self.cfg.opacity)
+            if not self.cfg.edge_auto_hide and self._edge_tucked:
+                self._untuck_from_edge(animate=True)
+                self._docked_edge = None
             self.trigger_refresh()
 
         self._settings_win = SettingsDialog(self, self.cfg, on_save=_after_save)
@@ -1043,10 +1199,19 @@ class QuotaMonitorApp:
         if not self.cfg.auto_hide_by_foreground and not self._manual_hidden and not self._visible:
             self.show_window()
 
+    def toggle_edge_auto_hide(self):
+        self.cfg.edge_auto_hide = not self.cfg.edge_auto_hide
+        save_config(self.cfg)
+        if not self.cfg.edge_auto_hide and self._edge_tucked:
+            self._untuck_from_edge(animate=True)
+            self._docked_edge = None
+
     def show_window(self):
         self._manual_hidden = False
         self._visible = True
         self.root.deiconify()
+        if self._edge_tucked:
+            self._untuck_from_edge(animate=False)
         self.root.attributes("-topmost", self.cfg.always_on_top)
         self.root.lift()
 
@@ -1068,6 +1233,11 @@ class QuotaMonitorApp:
                 "仅在桌面 / AI 软件前台时显示",
                 lambda: self.root.after(0, self.toggle_auto_hide),
                 checked=lambda _item: self.cfg.auto_hide_by_foreground,
+            ),
+            pystray.MenuItem(
+                "贴边自动隐藏（仿 QQ）",
+                lambda: self.root.after(0, self.toggle_edge_auto_hide),
+                checked=lambda _item: self.cfg.edge_auto_hide,
             ),
             pystray.MenuItem("切换精简悬浮条", lambda: self.root.after(0, self.toggle_compact)),
             pystray.MenuItem("立即刷新", lambda: self.root.after(0, self.trigger_refresh)),

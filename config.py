@@ -28,6 +28,7 @@ class AppConfig:
     refresh_interval_sec: int = 60
     always_on_top: bool = True
     auto_hide_by_foreground: bool = True
+    edge_auto_hide: bool = True
     opacity: float = 0.96
     compact_mode: bool = False
     window_x: int = -1
