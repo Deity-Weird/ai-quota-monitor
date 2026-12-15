@@ -714,8 +714,7 @@ class QuotaWebApp:
 
         if self._hwnd:
             _apply_win11_rounded(self._hwnd, light=(self.cfg.theme == "light"))
-            _apply_win11_rounded(self._hwnd, light=(self.cfg.theme == "light"))
-        _apply_window_styles(self._hwnd, self.cfg.opacity, self.cfg.click_through, self.cfg.always_on_top)
+            _apply_window_styles(self._hwnd, self.cfg.opacity, self.cfg.click_through, self.cfg.always_on_top)
             wx, wy, ww, _ = _get_window_rect(self._hwnd)
             ml, mt, mr, _ = _get_monitor_work_area(self._hwnd)
             self._last_known_pos = (wx, wy)
