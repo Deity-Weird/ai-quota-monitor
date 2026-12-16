@@ -25,6 +25,44 @@ HTTP_TIMEOUT = 20
 AGY_TIMEOUT = 35
 
 
+def _sanitized_proxies(url: str) -> Optional[dict]:
+    """Fix Windows system proxy 'https://127.0.0.1:PORT' -> 'http://127.0.0.1:PORT'.
+
+    Windows Registry stores ProxyServer without a scheme (e.g. '127.0.0.1:7890'),
+    which Python's urllib.request.getproxies() maps to 'https://127.0.0.1:7890'
+    for HTTPS URLs. Modern urllib3 then attempts TLS-to-proxy and fails with
+    SSLEOFError against local HTTP proxies (Clash Party, Clash Verge, v2rayN).
+    """
+    proxies = requests.utils.get_environ_proxies(url)
+    if not proxies:
+        return None
+    fixed = {}
+    for k, v in proxies.items():
+        if isinstance(v, str) and v.lower().startswith(
+            ("https://127.0.0.1", "https://localhost", "https://[::1]")
+        ):
+            fixed[k] = "http://" + v[len("https://"):]
+        else:
+            fixed[k] = v
+    return fixed
+
+
+def _http_get(url: str, **kwargs) -> requests.Response:
+    if "proxies" not in kwargs:
+        proxies = _sanitized_proxies(url)
+        if proxies is not None:
+            kwargs["proxies"] = proxies
+    return requests.get(url, **kwargs)
+
+
+def _http_post(url: str, **kwargs) -> requests.Response:
+    if "proxies" not in kwargs:
+        proxies = _sanitized_proxies(url)
+        if proxies is not None:
+            kwargs["proxies"] = proxies
+    return requests.post(url, **kwargs)
+
+
 def _friendly_error(err: Exception) -> str:
     msg = str(err)
     low = msg.lower()
@@ -125,7 +163,7 @@ def fetch_deepseek(cfg: AppConfig) -> ProviderStatus:
         )
 
     try:
-        resp = requests.get(
+        resp = _http_get(
             "https://api.deepseek.com/user/balance",
             headers={
                 "Authorization": f"Bearer {api_key}",
@@ -276,7 +314,7 @@ def fetch_codex(cfg: AppConfig) -> ProviderStatus:
         last_exc = None
         for attempt in range(2):
             try:
-                resp = requests.get(
+                resp = _http_get(
                     "https://chatgpt.com/backend-api/wham/usage",
                     headers=headers,
                     timeout=HTTP_TIMEOUT,
@@ -481,7 +519,7 @@ def _try_refresh_google_token(data: dict, oauth_path: Path) -> Optional[str]:
     if not (refresh_token and client_id and client_secret):
         return None
     try:
-        r = requests.post(
+        r = _http_post(
             "https://oauth2.googleapis.com/token",
             data={
                 "client_id": client_id,
@@ -515,7 +553,7 @@ def _resolve_gemini_project(access_token: str, cfg: AppConfig) -> Tuple[str, str
         return cfg.gemini_project_id.strip(), "PRO"
 
     try:
-        r = requests.post(
+        r = _http_post(
             "https://cloudcode-pa.googleapis.com/v1internal:loadCodeAssist",
             headers={
                 "Authorization": f"Bearer {access_token}",
@@ -603,7 +641,7 @@ def fetch_gemini(cfg: AppConfig) -> ProviderStatus:
         try:
             project_id, badge = _resolve_gemini_project(access_token, cfg)
             payload = {"project": project_id} if project_id else {}
-            resp = requests.post(
+            resp = _http_post(
                 "https://cloudcode-pa.googleapis.com/v1internal:retrieveUserQuota",
                 headers={
                     "Authorization": f"Bearer {access_token}",
@@ -670,7 +708,7 @@ def fetch_gemini(cfg: AppConfig) -> ProviderStatus:
     api_key = (cfg.gemini_api_key or "").strip()
     if api_key:
         try:
-            r = requests.get(
+            r = _http_get(
                 f"https://generativelanguage.googleapis.com/v1beta/models?key={api_key}&pageSize=5",
                 timeout=HTTP_TIMEOUT,
             )
@@ -877,7 +915,7 @@ def fetch_openrouter(cfg: AppConfig) -> ProviderStatus:
             state="unconfigured", is_balance=True, currency_symbol="$", updated_at=now,
         )
     try:
-        r = requests.get(
+        r = _http_get(
             "https://openrouter.ai/api/v1/credits",
             headers={"Authorization": f"Bearer {api_key}"},
             timeout=HTTP_TIMEOUT,
@@ -912,7 +950,7 @@ def fetch_siliconflow(cfg: AppConfig) -> ProviderStatus:
             state="unconfigured", is_balance=True, currency_symbol="¥", updated_at=now,
         )
     try:
-        r = requests.get(
+        r = _http_get(
             "https://api.siliconflow.cn/v1/user/info",
             headers={"Authorization": f"Bearer {api_key}"},
             timeout=HTTP_TIMEOUT,
@@ -952,14 +990,14 @@ def fetch_oneapi(cfg: AppConfig) -> ProviderStatus:
         headers["New-Api-User"] = cfg.oneapi_user_id.strip()
     try:
         # Try OpenAI-compatible billing endpoints supported by One API / New API
-        r_sub = requests.get(f"{base}/v1/dashboard/billing/subscription", headers=headers, timeout=HTTP_TIMEOUT)
+        r_sub = _http_get(f"{base}/v1/dashboard/billing/subscription", headers=headers, timeout=HTTP_TIMEOUT)
         if r_sub.status_code == 200:
             sub_data = r_sub.json() or {}
             hard_limit = float(sub_data.get("hard_limit_usd", 0) or 0)
             today = datetime.now()
             start_str = f"{today.year:04d}-01-01"
             end_str = f"{today.year + 1:04d}-01-01"
-            r_use = requests.get(
+            r_use = _http_get(
                 f"{base}/v1/dashboard/billing/usage?start_date={start_str}&end_date={end_str}",
                 headers=headers, timeout=HTTP_TIMEOUT,
             )

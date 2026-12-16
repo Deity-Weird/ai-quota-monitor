@@ -43,7 +43,16 @@ def _http_get_bytes(url: str, headers: dict, timeout: int = 20, retries: int = 3
     for attempt in range(retries):
         try:
             if requests is not None:
-                r = requests.get(url, headers=headers, timeout=timeout)
+                proxies = requests.utils.get_environ_proxies(url)
+                if proxies:
+                    proxies = {
+                        k: ("http://" + v[len("https://"):])
+                        if isinstance(v, str)
+                        and v.lower().startswith(("https://127.0.0.1", "https://localhost", "https://[::1]"))
+                        else v
+                        for k, v in proxies.items()
+                    }
+                r = requests.get(url, headers=headers, timeout=timeout, proxies=proxies or None)
                 r.raise_for_status()
                 return r.content
             req = urllib.request.Request(url, headers=headers)
