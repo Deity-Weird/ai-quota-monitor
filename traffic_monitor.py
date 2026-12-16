@@ -209,15 +209,15 @@ def _query_clash_party_db_today() -> Optional[List[dict]]:
 
     now = datetime.now()
     today_start_ms = int(datetime(now.year, now.month, now.day).timestamp() * 1000)
+    sql = (
+        "SELECT outbound, process, host, SUM(upload) AS up, SUM(download) AS down "
+        "FROM traffic_usage WHERE resolution = 300000 AND bucket >= ? "
+        "GROUP BY outbound, process, host"
+    )
     js = (
         "const { DatabaseSync } = require('node:sqlite');"
         "const db = new DatabaseSync(process.argv[1], { readOnly: true });"
-        "const startMs = Number(process.argv[2]);"
-        "const rows = db.prepare("
-        "  'SELECT outbound, process, host, SUM(upload) AS up, SUM(download) AS down '"
-        "  'FROM traffic_usage WHERE resolution = 300000 AND bucket >= ? '"
-        "  'GROUP BY outbound, process, host'"
-        ").all(startMs);"
+        f"const rows = db.prepare({json.dumps(sql)}).all(Number(process.argv[2]));"
         "process.stdout.write(JSON.stringify(rows));"
     )
     try:
