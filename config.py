@@ -60,6 +60,10 @@ class AppConfig:
     notify_enabled: bool = True
     notify_low_balance_cny: float = 5.0
     notify_low_quota_pct: int = 15
+    # Proxy Traffic Monitor (Clash Party / Mihomo)
+    traffic_monitor_enabled: bool = True
+    clash_controller_url: str = ""
+    clash_controller_secret: str = ""
 
     def __post_init__(self):
         if not self.codex_auth_path:

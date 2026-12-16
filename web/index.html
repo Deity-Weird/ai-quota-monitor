@@ -424,6 +424,105 @@
     flex-shrink: 0;
   }
 
+  /* ===== PROXY TRAFFIC VIEW (codex-eyes minimalist style) ===== */
+  .traffic-hero {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .t-stat-card {
+    padding: 12px 13px;
+    border-radius: 15px;
+    background: var(--bg-card);
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .t-stat-title {
+    font-size: 11.5px;
+    color: var(--text-secondary);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .t-stat-val {
+    font-family: var(--font-num);
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.4px;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-primary);
+  }
+
+  .t-stat-sub {
+    font-size: 10.5px;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .t-app-row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .t-app-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    gap: 8px;
+  }
+
+  .t-app-name {
+    font-weight: 600;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .t-mult-tag {
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    font-weight: 700;
+    padding: 0 4px;
+    border-radius: 4px;
+    background: rgba(245, 158, 11, 0.16);
+    color: #D97706;
+    margin-left: 4px;
+  }
+
+  .t-app-vals {
+    font-family: var(--font-num);
+    font-size: 11.5px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-primary);
+    white-space: nowrap;
+  }
+
+  .t-app-actual {
+    font-weight: 400;
+    color: var(--text-muted);
+    font-size: 10.5px;
+    margin-left: 4px;
+  }
+
+  .mini-link-btn {
+    border: none;
+    background: transparent;
+    color: #007AFF;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 0;
+  }
+  .mini-link-btn:hover { text-decoration: underline; }
+
   /* ===== BOTTOM USAGE CARD (exact codex-eyes 今日用量 + 用量活动 bars) ===== */
   .usage-header {
     display: flex;
@@ -930,20 +1029,96 @@ function scheduleResize() {
   });
 }
 
+function renderTrafficView(traffic) {
+  if (!traffic || !traffic.connected) {
+    return `<div class="soft-card">
+      <div class="usage-header">
+        <span>代理流量监控</span>
+        <span style="color:#EF4444">未连接</span>
+      </div>
+      <div style="font-size:12px;color:var(--text-secondary);line-height:1.6">
+        ${esc((traffic && traffic.error) || '未检测到 Clash Party / Mihomo 运行，请先启动 Clash Party 或在设置中填写控制器地址。')}
+      </div>
+    </div>`;
+  }
+
+  const apps = traffic.apps || [];
+  const maxBilled = apps.length ? Math.max(1, apps[0].billed || 1) : 1;
+  const rowsHtml = apps.length
+    ? apps.slice(0, 8).map(a => {
+        const pct = Math.max(4, Math.min(100, (a.billed / maxBilled) * 100));
+        const fillCls = a.name.includes('反重力') ? 'indigo' : (a.name.includes('Codex') ? 'green' : (a.mult > 1.5 ? 'amber' : 'green'));
+        const multTag = a.mult && a.mult !== 1 ? `<span class="t-mult-tag">${a.mult}x</span>` : '';
+        const actNote = a.billed_text !== a.actual_text ? `<span class="t-app-actual">(实 ${esc(a.actual_text)})</span>` : '';
+        return `<div class="t-app-row">
+          <div class="t-app-top">
+            <span class="t-app-name" title="${esc(a.last_node || a.name)}">${esc(a.name)}${multTag}</span>
+            <span class="t-app-vals">${esc(a.billed_text)}${actNote}</span>
+          </div>
+          <div class="snap-track"><div class="snap-fill ${fillCls}" style="width:${pct.toFixed(0)}%"></div></div>
+        </div>`;
+      }).join('')
+    : `<div style="font-size:11.5px;color:var(--text-muted);padding:6px 0">今日暂未捕获到走代理的软件流量（直连流量已自动排除）</div>`;
+
+  return `
+    <div class="traffic-hero">
+      <div class="t-stat-card">
+        <span class="t-stat-title"><span class="dot" style="background:#6366F1"></span>反重力 (今日)</span>
+        <span class="t-stat-val">${esc(traffic.antigravity_billed_text)}</span>
+        <span class="t-stat-sub">实际 ${esc(traffic.antigravity_actual_text)}</span>
+      </div>
+      <div class="t-stat-card">
+        <span class="t-stat-title"><span class="dot" style="background:#10B981"></span>Codex (今日)</span>
+        <span class="t-stat-val">${esc(traffic.codex_billed_text)}</span>
+        <span class="t-stat-sub">实际 ${esc(traffic.codex_actual_text)}</span>
+      </div>
+    </div>
+
+    <div class="soft-card">
+      <div class="usage-header">
+        <span>今日代理总计 (${esc(traffic.source)})</span>
+        <button class="mini-link-btn" onclick="act('reset_traffic_today')">重置今日</button>
+      </div>
+      <div class="usage-main">
+        <div class="usage-big-wrap">
+          <span class="usage-big">${esc(traffic.total_billed_text)}</span>
+          <span class="usage-unit">折算</span>
+        </div>
+        <div class="usage-breakdown">
+          <div class="ub-row"><span class="ub-left"><span class="dot" style="background:#3B82F6"></span>实际</span><span class="ub-val">${esc(traffic.total_actual_text)}</span></div>
+          <div class="ub-row"><span class="ub-left"><span class="dot" style="background:#10B981"></span>实时</span><span class="ub-val">${esc(traffic.down_speed_text)}</span></div>
+        </div>
+      </div>
+      <div class="divider"></div>
+      <div class="usage-header">
+        <span>经过代理的所有软件（按扣费排序）</span>
+        <span>排除直连</span>
+      </div>
+      ${rowsHtml}
+    </div>`;
+}
+
 function renderFull() {
   const cfg = appState.config || {};
   const statuses = appState.statuses || [];
   const refreshing = !!appState.refreshing;
+  const traffic = appState.traffic || null;
+  const showTrafficTab = !!cfg.traffic_monitor_enabled;
 
-  if (!statuses.some(s => s.key === selectedKey) && statuses.length) {
+  if (selectedKey !== '__traffic__' && !statuses.some(s => s.key === selectedKey) && statuses.length) {
     const pref = statuses.find(s => s.key === 'codex') || statuses[0];
     selectedKey = pref.key;
   }
+  if (selectedKey === '__traffic__' && !showTrafficTab && statuses.length) {
+    selectedKey = statuses[0].key;
+  }
+
+  const isTrafficView = selectedKey === '__traffic__' && showTrafficTab;
   const active = statuses.find(s => s.key === selectedKey) || statuses[0] || { key: 'codex', name: 'Codex', bars: [] };
 
-  // 1. Top 2-col provider switcher (codex-eyes Alex Chen / Jamie Li style)
-  const switcherHtml = statuses.map(st => {
-    const isSel = st.key === active.key;
+  // 1. Top 2-col provider switcher (+ optional 代理流量 card)
+  let switcherHtml = statuses.map(st => {
+    const isSel = !isTrafficView && st.key === active.key;
     const metaRight = st.is_balance ? st.headline : `${st.badge || ''} · ${st.compact_text}`;
     return `<div class="acc-card ${isSel ? 'active' : ''}" onclick="selectProvider('${st.key}')">
       <div class="acc-top">
@@ -956,6 +1131,52 @@ function renderFull() {
       </div>
     </div>`;
   }).join('');
+
+  if (showTrafficTab) {
+    const tConn = traffic && traffic.connected;
+    const tMeta = tConn ? traffic.total_billed_text : '未连接';
+    switcherHtml += `<div class="acc-card ${isTrafficView ? 'active' : ''}" onclick="selectProvider('__traffic__')">
+      <div class="acc-top">
+        <span class="acc-name">代理流量</span>
+        ${isTrafficView ? `<span class="acc-check">${ICONS.check}</span>` : ''}
+      </div>
+      <div class="acc-bottom">
+        <span class="acc-status"><span class="dot ${tConn ? 'ok' : 'idle'}"></span>${tConn ? '监控中' : '等待'}</span>
+        <span class="acc-meta">${esc(tMeta)}</span>
+      </div>
+    </div>`;
+  }
+
+  if (isTrafficView) {
+    return `<div class="full-shell">
+      <div class="header">
+        <div class="header-title">
+          <span>当前查看</span>
+          <span class="header-sep">·</span>
+          <span>代理流量</span>
+          ${appState.click_through ? `<span class="hud-pill">穿透</span>` : ''}
+        </div>
+        <div class="header-actions">
+          <button class="icon-btn" title="切换浅色/深色外观" onclick="act('toggle_theme')">${ICONS.sunMoon}</button>
+          <button class="icon-btn ${cfg.always_on_top ? 'active' : ''}" title="固定置顶" onclick="act('toggle_topmost')">${ICONS.pin}</button>
+          <button class="icon-btn" title="精简悬浮条 (Alt+Shift+Q)" onclick="act('toggle_compact')">${ICONS.minimize}</button>
+          <button class="icon-btn ${refreshing ? 'spin' : ''}" title="立即刷新" onclick="act('refresh')">${ICONS.refresh}</button>
+          <button class="icon-btn" title="设置 / 令牌与更新" onclick="openSettingsModal()">${ICONS.dots}</button>
+        </div>
+      </div>
+      <div class="content">
+        <div class="switcher-grid">${switcherHtml}</div>
+        ${renderTrafficView(traffic)}
+      </div>
+      <div class="footer">
+        <span id="foot-left">${refreshing ? '正在刷新...' : fmtTime(appState.last_updated)}</span>
+        <div style="display:flex;align-items:center;gap:8px">
+          <span id="foot-right"></span>
+          <span class="kbd-hint">Alt+Q</span>
+        </div>
+      </div>
+    </div>`;
+  }
 
   // 2. Hero Dual Circular Rings (or Balance Hero if balance provider selected)
   let heroHtml = '';
@@ -1165,6 +1386,12 @@ function renderSettings() {
         ${switchRow('仅在桌面 / AI 软件前台时显示', '反重力 / DSH / Codex / 桌面自动显示，切其他软件隐藏', 'auto_hide_by_foreground')}
         ${switchRow('仿 QQ 贴边自动隐藏', '拖到屏幕左/右/顶部边缘后自动收起，碰边滑出', 'edge_auto_hide')}
         ${switchRow('HUD 鼠标点击穿透', '半透明不挡操作，按 Alt+T 或托盘菜单关闭', 'click_through')}
+      </div>
+      <div class="panel">
+        <div class="panel-title">代理流量监控（Clash Party / Mihomo）</div>
+        ${switchRow('开启软件级代理流量监控', '自动排除直连，按软件统计实际流量与节点倍率折算扣费', 'traffic_monitor_enabled')}
+        ${textField('外部控制器地址（Clash Party 留空自动连接）', 'clash_controller_url', '如 http://127.0.0.1:9090，Clash Party 无需填写')}
+        ${secretField('控制器密钥 Secret（可选）', 'clash_controller_secret', '留空即可')}
       </div>
       <div class="panel">
         <div class="panel-title">透明度与提醒阈值</div>

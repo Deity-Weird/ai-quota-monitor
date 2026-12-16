@@ -2,6 +2,7 @@
 __pycache__/
 config.json
 history.json
+traffic_history.json
 .version_sha
 tray.png
 dist/

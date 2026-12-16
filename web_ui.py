@@ -41,6 +41,7 @@ from setup_helper import (
     scan_local_credentials,
 )
 from setup_shortcuts import TRAY_PNG, render_modern_icon
+from traffic_monitor import ProxyTrafficMonitor
 from update import check_for_update
 
 APP_DIR = Path(__file__).resolve().parent
@@ -283,6 +284,10 @@ class QuotaWebApp:
         self._alerted_low: Dict[str, float] = {}
         self._prev_pct: Dict[str, float] = {}
 
+        # Proxy traffic monitor (Clash Party / Mihomo)
+        self._traffic = ProxyTrafficMonitor(self.cfg.clash_controller_url, self.cfg.clash_controller_secret)
+        self._traffic.configure(self.cfg.traffic_monitor_enabled, self.cfg.clash_controller_url, self.cfg.clash_controller_secret)
+
     # ---------- JS Bridge API ----------
     def get_state(self) -> dict:
         return {
@@ -294,6 +299,7 @@ class QuotaWebApp:
             "next_refresh_at": self._next_refresh_at,
             "click_through": self.cfg.click_through,
             "docked_edge": self._docked_edge,
+            "traffic": self._traffic.get_summary(),
         }
 
     def _push_state(self) -> None:
@@ -443,6 +449,18 @@ class QuotaWebApp:
         else:
             self._docked_edge = None
 
+    def reset_traffic_today(self) -> dict:
+        self._traffic.reset_today()
+        self._push_state()
+        return {"ok": True}
+
+    def toggle_traffic_monitor(self) -> dict:
+        self.cfg.traffic_monitor_enabled = not self.cfg.traffic_monitor_enabled
+        save_config(self.cfg)
+        self._traffic.configure(self.cfg.traffic_monitor_enabled, self.cfg.clash_controller_url, self.cfg.clash_controller_secret)
+        self._push_state()
+        return {"traffic_monitor_enabled": self.cfg.traffic_monitor_enabled}
+
     def save_settings(self, patch: dict) -> dict:
         valid = set(AppConfig.__dataclass_fields__.keys())
         for k, v in (patch or {}).items():
@@ -450,6 +468,7 @@ class QuotaWebApp:
                 setattr(self.cfg, k, v)
         self.cfg.__post_init__()
         save_config(self.cfg)
+        self._traffic.configure(self.cfg.traffic_monitor_enabled, self.cfg.clash_controller_url, self.cfg.clash_controller_secret)
         if not self.cfg.edge_auto_hide and self._edge_tucked:
             self._untuck_from_edge(animate=True)
             self._docked_edge = None
@@ -680,12 +699,18 @@ class QuotaWebApp:
     def _background_loop(self) -> None:
         non_target_ticks = 0
         last_fg_check = 0.0
+        last_traffic_push = 0.0
         while not self._stop_event.is_set():
             now = time.time()
 
             # 1. Auto-refresh timer
             if not self._refreshing and self._next_refresh_at > 0 and now >= self._next_refresh_at:
                 self.trigger_refresh()
+
+            # 1b. Live push proxy traffic updates every 4s when visible & enabled
+            if self.cfg.traffic_monitor_enabled and self._visible and not self._settings_open and now - last_traffic_push >= 4.0:
+                last_traffic_push = now
+                self._push_state()
 
             if self._hwnd:
                 # 2. Foreground auto-show/hide (~300ms)
@@ -798,6 +823,11 @@ class QuotaWebApp:
                 lambda: self.toggle_click_through(),
                 checked=lambda _i: self.cfg.click_through,
             ),
+            pystray.MenuItem(
+                "代理流量监控 (Clash Party)",
+                lambda: self.toggle_traffic_monitor(),
+                checked=lambda _i: self.cfg.traffic_monitor_enabled,
+            ),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("立即刷新", lambda: self.trigger_refresh()),
             pystray.MenuItem("设置 / 令牌与更新...", lambda: self._open_settings_from_tray()),
@@ -836,6 +866,10 @@ class QuotaWebApp:
 
     def quit_app(self) -> None:
         self._stop_event.set()
+        try:
+            self._traffic.stop()
+        except Exception:
+            pass
         if self._hotkeys:
             self._hotkeys.stop()
         if self._tray_icon:

@@ -30,5 +30,8 @@
   "window_y": -1,
   "notify_enabled": true,
   "notify_low_balance_cny": 5.0,
-  "notify_low_quota_pct": 15
+  "notify_low_quota_pct": 15,
+  "traffic_monitor_enabled": true,
+  "clash_controller_url": "",
+  "clash_controller_secret": ""
 }
