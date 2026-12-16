@@ -46,6 +46,8 @@ class AppConfig:
     oneapi_user_id: str = ""
     # Display & card ordering
     enabled_providers: List[str] = field(default_factory=lambda: list(DEFAULT_ENABLED_PROVIDERS))
+    # Additional custom accounts/keys: [{id, label, provider_type, api_key, base_url, user_id}]
+    extra_accounts: List[dict] = field(default_factory=list)
     refresh_interval_sec: int = 60
     always_on_top: bool = True
     auto_hide_by_foreground: bool = True

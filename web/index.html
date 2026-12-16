@@ -494,11 +494,88 @@
     background: rgba(245, 158, 11, 0.16);
     color: #D97706;
     margin-left: 4px;
+    flex-shrink: 0;
   }
 
   .t-mult-tag.low {
     background: rgba(16, 185, 129, 0.14);
     color: #059669;
+  }
+
+  .range-pills {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .range-pill {
+    border: none;
+    border-radius: 99px;
+    padding: 2px 8px;
+    font-size: 10.5px;
+    font-weight: 600;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: all 0.14s ease;
+  }
+
+  .range-pill.active {
+    background: var(--bg-card-active);
+    color: var(--text-primary);
+  }
+
+  .vbar-col.compact-30 {
+    gap: 0;
+  }
+
+  .vbar.thin {
+    width: 6px;
+    border-radius: 2.5px;
+  }
+
+  .cumul-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding-top: 2px;
+  }
+
+  .cumul-label {
+    font-size: 11px;
+    color: var(--text-secondary);
+  }
+
+  .cumul-val {
+    font-family: var(--font-num);
+    font-size: 15px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-primary);
+  }
+
+  .extra-acct-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px 10px;
+    border-radius: 9px;
+    background: var(--bg-base);
+    border: 1px solid var(--border-subtle);
+    font-size: 11.5px;
+    gap: 8px;
+  }
+
+  .select {
+    width: 100%;
+    padding: 7px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-input);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    font-size: 11.5px;
+    outline: none;
   }
 
   .t-app-vals {
@@ -906,9 +983,11 @@ const ICONS = {
 
 let appState = null;
 let selectedKey = 'codex';
+let historyRange = 7; // 7 or 30
 let settingsOpen = false;
 let settingsTab = 'tokens';
 let draftCfg = null;
+let newAcct = { provider_type: 'deepseek', label: '', api_key: '', base_url: '' };
 let scanOutput = '点击「自动扫描本机凭证」查找 Codex auth.json 与反重力 (agy) 环境。';
 let updateInfo = null;
 let lastSized = { w: 0, h: 0 };
@@ -985,18 +1064,21 @@ function parseCodexTokens(tokensText) {
   return { total: m[1], inp: m[2], out: m[3] };
 }
 
-function renderActivityBars(points) {
-  const arr = Array.isArray(points) && points.length >= 2 ? points.slice(-7) : [40, 62, 35, 58, 82, 48, 72];
-  const min = Math.min(...arr);
-  const max = Math.max(...arr);
-  const span = max - min || 1;
-  return `<div class="bars-chart">${arr.map((v, i) => {
-    const h = Math.max(16, Math.round(16 + ((v - min) / span) * 80));
-    const isLast = i === arr.length - 1;
-    const lbl = isLast ? '现在' : `T-${arr.length - 1 - i}`;
-    return `<div class="vbar-col">
-      <div class="vbar ${isLast ? 'latest' : ''}" style="height:${h}%"></div>
-      <span class="vbar-lbl">${lbl}</span>
+function renderDailyHistoryChart(dailyHistory, rangeDays) {
+  const list = Array.isArray(dailyHistory) && dailyHistory.length ? dailyHistory.slice(-rangeDays) : [];
+  if (!list.length) {
+    return `<div style="font-size:11px;color:var(--text-muted);text-align:center;padding:10px 0">暂无历史用量数据</div>`;
+  }
+  const maxVal = Math.max(...list.map(x => Number(x.value || 0)), 0.0001);
+  const is30 = rangeDays > 7;
+  return `<div class="bars-chart" style="gap:${is30 ? '2px' : '8px'}">${list.map((item, i) => {
+    const val = Number(item.value || 0);
+    const h = val > 0 ? Math.max(14, Math.round(14 + (val / maxVal) * 82)) : 8;
+    const isLast = i === list.length - 1;
+    const tip = `${item.date} · ${item.text}`;
+    return `<div class="vbar-col ${is30 ? 'compact-30' : ''}" title="${esc(tip)}">
+      <div class="vbar ${is30 ? 'thin' : ''} ${isLast ? 'latest' : ''}" style="height:${h}%;opacity:${val > 0 ? 1 : 0.25}"></div>
+      ${is30 ? '' : `<span class="vbar-lbl">${esc(item.label)}</span>`}
     </div>`;
   }).join('')}</div>`;
 }
@@ -1277,9 +1359,18 @@ function renderFull() {
         <div class="divider"></div>
         <div class="usage-header">
           <span>${esc(activeShort)} 用量活动</span>
-          <span>实时趋势</span>
+          <div class="range-pills">
+            <button type="button" class="range-pill ${historyRange === 7 ? 'active' : ''}" onclick="setHistoryRange(7)">7天</button>
+            <button type="button" class="range-pill ${historyRange === 30 ? 'active' : ''}" onclick="setHistoryRange(30)">30天</button>
+          </div>
         </div>
-        ${renderActivityBars(sparkPts)}
+        ${renderDailyHistoryChart(active.daily_history, historyRange)}
+        ${(active.total_7d_text || active.total_30d_text) ? `
+          <div class="divider"></div>
+          <div class="cumul-row">
+            <span class="cumul-label">近 ${historyRange} 天累计</span>
+            <span class="cumul-val">${esc(historyRange === 7 ? active.total_7d_text : active.total_30d_text)}</span>
+          </div>` : ''}
       </div>
     </div>
 
@@ -1382,6 +1473,38 @@ function renderSettings() {
         ${secretField('硅基流动 SiliconFlow API Key', 'siliconflow_api_key', 'sk-...')}
         ${textField('中转站地址 (One API / New API)', 'oneapi_base_url', 'https://api.example.com')}
         ${secretField('中转站令牌 (Token)', 'oneapi_token', 'sk-...')}
+      </div>
+      <div class="panel">
+        <div class="panel-title">多账号 / 多 Key 监控（工作号 / 备用号）</div>
+        ${(draftCfg.extra_accounts || []).map((a, idx) => `
+          <div class="extra-acct-item">
+            <span><strong>${esc(a.label)}</strong> <span style="color:var(--text-muted)">(${esc(a.provider_type)})</span></span>
+            <button type="button" class="mini-link-btn" style="color:#EF4444" onclick="removeExtraAccount(${idx})">删除</button>
+          </div>
+        `).join('') || `<div class="switch-sub">暂无额外账号，可在下方添加多个 DeepSeek / 中转站 Key 并排监控。</div>`}
+        <div class="grid-2">
+          <div class="field">
+            <label>平台类型</label>
+            <select class="select" onchange="newAcct.provider_type=this.value;render()">
+              <option value="deepseek" ${newAcct.provider_type === 'deepseek' ? 'selected' : ''}>DeepSeek</option>
+              <option value="openrouter" ${newAcct.provider_type === 'openrouter' ? 'selected' : ''}>OpenRouter</option>
+              <option value="siliconflow" ${newAcct.provider_type === 'siliconflow' ? 'selected' : ''}>硅基流动</option>
+              <option value="oneapi" ${newAcct.provider_type === 'oneapi' ? 'selected' : ''}>OneAPI 中转站</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>账号备注名</label>
+            <input class="input" type="text" value="${esc(newAcct.label)}" placeholder="如 DeepSeek 工作号" oninput="newAcct.label=this.value" />
+          </div>
+        </div>
+        ${newAcct.provider_type === 'oneapi' ? `<div class="field"><label>中转站地址</label><input class="input" type="text" value="${esc(newAcct.base_url)}" placeholder="https://api.example.com" oninput="newAcct.base_url=this.value" /></div>` : ''}
+        <div class="field">
+          <label>API Key / Token</label>
+          <input class="input" type="password" value="${esc(newAcct.api_key)}" placeholder="sk-..." oninput="newAcct.api_key=this.value" />
+        </div>
+        <div class="wizard-btns">
+          <button type="button" class="btn primary" onclick="addExtraAccount()">+ 添加账号</button>
+        </div>
       </div>`;
   } else if (settingsTab === 'display') {
     body = `
@@ -1497,6 +1620,34 @@ function updateCountdown() {
 
 function selectProvider(key) {
   selectedKey = key;
+  render();
+}
+
+function setHistoryRange(days) {
+  historyRange = days;
+  render();
+}
+
+function addExtraAccount() {
+  const label = (newAcct.label || '').trim();
+  const key = (newAcct.api_key || '').trim();
+  if (!label || !key) return;
+  if (!Array.isArray(draftCfg.extra_accounts)) draftCfg.extra_accounts = [];
+  draftCfg.extra_accounts.push({
+    id: 'a' + Date.now().toString(36),
+    label,
+    provider_type: newAcct.provider_type || 'deepseek',
+    api_key: key,
+    base_url: (newAcct.base_url || '').trim(),
+    user_id: '',
+  });
+  newAcct = { provider_type: newAcct.provider_type, label: '', api_key: '', base_url: '' };
+  render();
+}
+
+function removeExtraAccount(idx) {
+  if (!Array.isArray(draftCfg.extra_accounts)) return;
+  draftCfg.extra_accounts.splice(idx, 1);
   render();
 }
 

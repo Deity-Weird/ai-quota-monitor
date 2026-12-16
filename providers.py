@@ -16,7 +16,10 @@ import requests
 from config import AppConfig
 from history import (
     format_tokens,
+    get_antigravity_daily_series,
     get_antigravity_today_tokens,
+    get_balance_daily_series,
+    get_codex_daily_series,
     get_codex_today_tokens,
     record_and_summarize,
 )
@@ -93,6 +96,9 @@ class ProviderStatus:
     tokens_text: str = ""
     daily_spend_text: str = ""
     sparkline: List[float] = field(default_factory=list)
+    daily_history: List[dict] = field(default_factory=list)
+    total_7d_text: str = ""
+    total_30d_text: str = ""
     numeric_value: Optional[float] = None
     is_balance: bool = False
     currency_symbol: str = "¥"
@@ -234,6 +240,10 @@ def fetch_deepseek(cfg: AppConfig) -> ProviderStatus:
             except Exception:
                 pass
 
+        daily_hist = get_balance_daily_series("deepseek", symbol, 30)
+        sum_7d = sum(x["value"] for x in daily_hist[-7:])
+        sum_30d = sum(x["value"] for x in daily_hist)
+
         return ProviderStatus(
             key="deepseek",
             name="DeepSeek",
@@ -244,6 +254,9 @@ def fetch_deepseek(cfg: AppConfig) -> ProviderStatus:
             tokens_text=tokens_txt,
             daily_spend_text=daily_txt,
             sparkline=spark,
+            daily_history=daily_hist,
+            total_7d_text=f"{symbol}{sum_7d:.2f}",
+            total_30d_text=f"{symbol}{sum_30d:.2f}",
             numeric_value=total,
             is_balance=True,
             currency_symbol=symbol,
@@ -398,6 +411,9 @@ def fetch_codex(cfg: AppConfig) -> ProviderStatus:
         daily_txt, spark = record_and_summarize("codex", primary_pct, is_balance=False)
         tot_tok, in_tok, out_tok = get_codex_today_tokens()
         tokens_txt = f"今日 {format_tokens(tot_tok)} tokens (入 {format_tokens(in_tok)} · 出 {format_tokens(out_tok)})" if tot_tok > 0 else ""
+        daily_hist = get_codex_daily_series(30)
+        sum_7d = sum(x["value"] for x in daily_hist[-7:])
+        sum_30d = sum(x["value"] for x in daily_hist)
 
         return ProviderStatus(
             key="codex",
@@ -409,6 +425,9 @@ def fetch_codex(cfg: AppConfig) -> ProviderStatus:
             tokens_text=tokens_txt,
             daily_spend_text=daily_txt,
             sparkline=spark,
+            daily_history=daily_hist,
+            total_7d_text=f"{format_tokens(sum_7d)} Token",
+            total_30d_text=f"{format_tokens(sum_30d)} Token",
             numeric_value=primary_pct,
             is_balance=False,
             bars=bars,
@@ -834,6 +853,9 @@ def _build_agy_group_status(key: str, name: str, grp: Optional[dict], now: float
     agy_tokens = get_antigravity_today_tokens().get(key, (0, 0, 0))
     tot_t, in_t, out_t = agy_tokens
     tokens_txt = f"今日 {format_tokens(tot_t)} tokens (入 {format_tokens(in_t)} · 出 {format_tokens(out_t)})" if tot_t > 0 else "今日 0 tokens (入 0 · 出 0)"
+    daily_hist = get_antigravity_daily_series(key, 30)
+    sum_7d = sum(x["value"] for x in daily_hist[-7:])
+    sum_30d = sum(x["value"] for x in daily_hist)
     sub = "反重力订阅额度 · 状态正常" if state == "ok" else ("反重力额度偏低" if state == "warn" else "反重力额度即将耗尽")
     return ProviderStatus(
         key=key,
@@ -845,6 +867,9 @@ def _build_agy_group_status(key: str, name: str, grp: Optional[dict], now: float
         tokens_text=tokens_txt,
         daily_spend_text=daily_txt,
         sparkline=spark,
+        daily_history=daily_hist,
+        total_7d_text=f"{format_tokens(sum_7d)} Token",
+        total_30d_text=f"{format_tokens(sum_30d)} Token",
         numeric_value=primary_pct,
         is_balance=False,
         bars=bars,
@@ -1018,14 +1043,56 @@ def fetch_oneapi(cfg: AppConfig) -> ProviderStatus:
     return ProviderStatus(key="oneapi", name="中转站 (OneAPI)", badge="API", headline="获取失败", subtext="接口格式不兼容", compact_text="错误", state="error", updated_at=now)
 
 
+def fetch_extra_account(acct: dict, base_cfg: AppConfig) -> ProviderStatus:
+    """Fetch a user-defined additional account (DeepSeek / OpenRouter / SiliconFlow / OneAPI)."""
+    acct_id = str(acct.get("id") or "custom").strip()
+    label = str(acct.get("label") or "自定义账号").strip()
+    ptype = str(acct.get("provider_type") or "deepseek").strip().lower()
+    api_key = str(acct.get("api_key") or "").strip()
+    base_url = str(acct.get("base_url") or "").strip()
+    user_id = str(acct.get("user_id") or "").strip()
+
+    temp = AppConfig(
+        deepseek_api_key=api_key if ptype == "deepseek" else "",
+        openrouter_api_key=api_key if ptype == "openrouter" else "",
+        siliconflow_api_key=api_key if ptype == "siliconflow" else "",
+        oneapi_base_url=base_url if ptype == "oneapi" else "",
+        oneapi_token=api_key if ptype == "oneapi" else "",
+        oneapi_user_id=user_id if ptype == "oneapi" else "",
+        notify_low_balance_cny=base_cfg.notify_low_balance_cny,
+    )
+    if ptype == "openrouter":
+        st = fetch_openrouter(temp)
+    elif ptype == "siliconflow":
+        st = fetch_siliconflow(temp)
+    elif ptype == "oneapi":
+        st = fetch_oneapi(temp)
+    else:
+        st = fetch_deepseek(temp)
+
+    custom_key = f"extra_{acct_id}"
+    st.key = custom_key
+    st.name = label
+    if st.numeric_value is not None and st.is_balance:
+        daily_txt, spark = record_and_summarize(custom_key, st.numeric_value, is_balance=True, currency_symbol=st.currency_symbol)
+        hist = get_balance_daily_series(custom_key, st.currency_symbol, 30)
+        st.daily_spend_text = daily_txt
+        st.sparkline = spark
+        st.daily_history = hist
+        st.total_7d_text = f"{st.currency_symbol}{sum(x['value'] for x in hist[-7:]):.2f}"
+        st.total_30d_text = f"{st.currency_symbol}{sum(x['value'] for x in hist):.2f}"
+    return st
+
+
 def fetch_enabled(cfg: AppConfig) -> List[ProviderStatus]:
     import concurrent.futures
 
     enabled = list(cfg.enabled_providers)
+    extras = [a for a in (cfg.extra_accounts or []) if isinstance(a, dict) and a.get("id")]
     need_agy = any(k in enabled for k in ("gemini", "claude"))
     results_map = {}
 
-    with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
         futs = {}
         if "deepseek" in enabled:
             futs["deepseek"] = pool.submit(fetch_deepseek, cfg)
@@ -1039,6 +1106,9 @@ def fetch_enabled(cfg: AppConfig) -> List[ProviderStatus]:
             futs["siliconflow"] = pool.submit(fetch_siliconflow, cfg)
         if "oneapi" in enabled:
             futs["oneapi"] = pool.submit(fetch_oneapi, cfg)
+        for acct in extras:
+            ek = f"extra_{acct['id']}"
+            futs[ek] = pool.submit(fetch_extra_account, acct, cfg)
 
         for k, fut in futs.items():
             res = fut.result()
@@ -1049,7 +1119,12 @@ def fetch_enabled(cfg: AppConfig) -> List[ProviderStatus]:
             else:
                 results_map[k] = res
 
-    return [results_map[k] for k in enabled if k in results_map]
+    ordered = [results_map[k] for k in enabled if k in results_map]
+    for acct in extras:
+        ek = f"extra_{acct['id']}"
+        if ek in results_map:
+            ordered.append(results_map[ek])
+    return ordered
 
 
 def fetch_all(cfg: AppConfig) -> List[ProviderStatus]:
