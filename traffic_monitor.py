@@ -14,8 +14,10 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import socket
 import struct
+import subprocess
 import sys
 import threading
 import time
@@ -166,16 +168,18 @@ def _normalize_software(proc_name: str, host: str) -> str:
     low = clean.lower()
     if low in SOFTWARE_ALIASES:
         return SOFTWARE_ALIASES[low]
-    if clean and clean not in (":System", "System"):
+    if clean and clean not in (":System", "System", "Unknown", "unknown"):
         # Strip .exe for cleaner display
         return clean[:-4] if low.endswith(".exe") else clean
 
-    # Fallback attribution by destination host when short-lived process already exited
+    # Fallback attribution by destination host when Clash Party records process as Unknown/empty
     h = (host or "").lower()
     if any(k in h for k in ("cloudcode-pa.googleapis.com", "aicode.googleapis.com", "antigravity.google", "generativelanguage.googleapis.com")):
         return "反重力 (Antigravity)"
+    if any(k in h for k in ("storage.googleapis.com", "play.googleapis.com", "googleapis.com")):
+        return "Google / 反重力组件"
     if any(k in h for k in ("chatgpt.com", "openai.com", "oaistatic.com", "oaiusercontent.com")):
-        return "Codex / ChatGPT"
+        return "Codex"
     if any(k in h for k in ("github.com", "githubusercontent.com", "githubassets.com")):
         return "Git / GitHub"
     if "deepseek.com" in h:
@@ -185,6 +189,53 @@ def _normalize_software(proc_name: str, host: str) -> str:
         domain = ".".join(parts[-2:]) if len(parts) >= 2 else h
         return f"其他 ({domain})"
     return "未知进程"
+
+
+def _query_clash_party_db_today() -> Optional[List[dict]]:
+    """Read today's exact per-(outbound, process, host) traffic from Clash Party's traffic-usage.db.
+
+    Uses Node.js v22+ built-in node:sqlite (read-only) because Python 3.9's older sqlite3
+    cannot parse SQLite STRICT tables. Returns None if DB or node:sqlite is unavailable.
+    """
+    if sys.platform != "win32":
+        return None
+    appdata = os.environ.get("APPDATA", "")
+    db_path = Path(appdata) / "mihomo-party" / "traffic-usage.db"
+    if not db_path.is_file():
+        return None
+    node_exe = shutil.which("node")
+    if not node_exe:
+        return None
+
+    now = datetime.now()
+    today_start_ms = int(datetime(now.year, now.month, now.day).timestamp() * 1000)
+    js = (
+        "const { DatabaseSync } = require('node:sqlite');"
+        "const db = new DatabaseSync(process.argv[1], { readOnly: true });"
+        "const startMs = Number(process.argv[2]);"
+        "const rows = db.prepare("
+        "  'SELECT outbound, process, host, SUM(upload) AS up, SUM(download) AS down '"
+        "  'FROM traffic_usage WHERE resolution = 300000 AND bucket >= ? '"
+        "  'GROUP BY outbound, process, host'"
+        ").all(startMs);"
+        "process.stdout.write(JSON.stringify(rows));"
+    )
+    try:
+        creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
+        p = subprocess.run(
+            [node_exe, "-e", js, str(db_path), str(today_start_ms)],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=6,
+            creationflags=creationflags,
+        )
+        if p.returncode == 0 and p.stdout.strip().startswith("["):
+            return json.loads(p.stdout)
+    except Exception:
+        pass
+    return None
 
 
 def _find_mihomo_pipe() -> Optional[str]:
@@ -240,6 +291,10 @@ class ProxyTrafficMonitor:
         self._conn_prev: Dict[str, Tuple[int, int]] = {}  # conn_id -> (up, down)
         self._pid_cache: Dict[int, str] = {}
         self._last_save_ts = 0.0
+        self._last_db_ts = 0.0
+        self._db_summary_apps: Optional[Dict[str, dict]] = None
+        self._db_direct_bytes: int = 0
+        self._db_reset_offset: Dict[str, dict] = {}
         self._last_sample_ts = 0.0
         self._up_speed = 0.0
         self._down_speed = 0.0
@@ -281,6 +336,12 @@ class ProxyTrafficMonitor:
         today = datetime.now().strftime("%Y-%m-%d")
         with self._lock:
             self._data.setdefault("days", {})[today] = {}
+            if self._db_summary_apps is not None:
+                # Snapshot current DB totals as reset baseline
+                self._db_reset_offset = {
+                    k: {"actual": v["actual"], "billed": v["billed"], "up": v["up"], "down": v["down"]}
+                    for k, v in self._db_summary_apps.items()
+                }
             self._save_data()
 
     def stop(self) -> None:
@@ -288,7 +349,51 @@ class ProxyTrafficMonitor:
         with self._lock:
             self._save_data()
 
+    def _refresh_from_clash_db(self) -> bool:
+        rows = _query_clash_party_db_today()
+        if rows is None:
+            return False
+        apps: Dict[str, dict] = {}
+        direct_total = 0
+        for r in rows:
+            outbound = str(r.get("outbound") or "").strip()
+            up = int(r.get("up") or 0)
+            down = int(r.get("down") or 0)
+            total = up + down
+            if total <= 0:
+                continue
+            if not _is_proxied_chain([outbound]):
+                direct_total += total
+                continue
+            proc = str(r.get("process") or "").strip()
+            host = str(r.get("host") or "").strip()
+            app_name = _normalize_software(proc, host)
+            mult = _parse_multiplier([outbound])
+            billed = total * mult
+            rec = apps.setdefault(app_name, {"up": 0, "down": 0, "actual": 0, "billed": 0.0, "last_node": outbound, "mult": mult})
+            rec["up"] += up
+            rec["down"] += down
+            rec["actual"] += total
+            rec["billed"] += billed
+            if mult > rec["mult"]:
+                rec["mult"] = mult
+                rec["last_node"] = outbound
+
+        with self._lock:
+            self._db_summary_apps = apps
+            self._db_direct_bytes = direct_total
+            self._connected = True
+            self._source_label = "Clash Party (今日完整)"
+            self._last_error = ""
+        return True
+
     def _poll_once(self) -> None:
+        now = time.time()
+        # Every 6s, read Clash Party's own exact today database (00:00 -> now, zero missed traffic)
+        if not self.controller_url and (self._db_summary_apps is None or now - self._last_db_ts >= 6.0):
+            if self._refresh_from_clash_db():
+                self._last_db_ts = now
+
         data = None
         src = ""
         if self.controller_url:
@@ -412,7 +517,23 @@ class ProxyTrafficMonitor:
     def get_summary(self) -> dict:
         today = datetime.now().strftime("%Y-%m-%d")
         with self._lock:
-            day_apps = (self._data.get("days") or {}).get(today) or {}
+            if self._db_summary_apps is not None:
+                # Subtract optional user reset baseline
+                day_apps = {}
+                for name, rec in self._db_summary_apps.items():
+                    base = self._db_reset_offset.get(name) or {}
+                    act = max(0, int(rec["actual"]) - int(base.get("actual", 0)))
+                    bil = max(0.0, float(rec["billed"]) - float(base.get("billed", 0.0)))
+                    up = max(0, int(rec["up"]) - int(base.get("up", 0)))
+                    down = max(0, int(rec["down"]) - int(base.get("down", 0)))
+                    if act > 0:
+                        day_apps[name] = {
+                            "actual": act, "billed": bil, "up": up, "down": down,
+                            "mult": rec["mult"], "last_node": rec["last_node"],
+                        }
+            else:
+                day_apps = (self._data.get("days") or {}).get(today) or {}
+
             items = []
             total_actual = 0
             total_billed = 0.0
@@ -457,6 +578,7 @@ class ProxyTrafficMonitor:
                 "total_billed": total_billed,
                 "total_actual_text": format_bytes(total_actual),
                 "total_billed_text": format_bytes(total_billed),
+                "direct_text": format_bytes(self._db_direct_bytes),
                 "antigravity_actual_text": format_bytes(agy_actual),
                 "antigravity_billed_text": format_bytes(agy_billed),
                 "codex_actual_text": format_bytes(codex_actual),

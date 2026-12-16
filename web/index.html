@@ -1085,8 +1085,8 @@ function renderTrafficView(traffic) {
           <span class="usage-unit">折算</span>
         </div>
         <div class="usage-breakdown">
-          <div class="ub-row"><span class="ub-left"><span class="dot" style="background:#3B82F6"></span>实际</span><span class="ub-val">${esc(traffic.total_actual_text)}</span></div>
-          <div class="ub-row"><span class="ub-left"><span class="dot" style="background:#10B981"></span>实时</span><span class="ub-val">${esc(traffic.down_speed_text)}</span></div>
+          <div class="ub-row"><span class="ub-left"><span class="dot" style="background:#3B82F6"></span>实际代理</span><span class="ub-val">${esc(traffic.total_actual_text)}</span></div>
+          <div class="ub-row"><span class="ub-left"><span class="dot" style="background:#9CA3AF"></span>已排除直连</span><span class="ub-val">${esc(traffic.direct_text || '0 B')}</span></div>
         </div>
       </div>
       <div class="divider"></div>
