@@ -547,7 +547,8 @@ class ProxyTrafficMonitor:
                 bil = float(rec.get("billed", act))
                 up = int(rec.get("up", 0))
                 down = int(rec.get("down", 0))
-                mult = float(rec.get("mult", 1.0))
+                # Use effective multiplier from current (post-reset) billed/actual ratio
+                eff_mult = round(bil / act, 1) if act > 0 else float(rec.get("mult", 1.0))
                 total_actual += act
                 total_billed += bil
                 if "反重力" in name:
@@ -564,7 +565,7 @@ class ProxyTrafficMonitor:
                     "billed_text": format_bytes(bil),
                     "up_text": format_bytes(up),
                     "down_text": format_bytes(down),
-                    "mult": round(mult, 2),
+                    "mult": eff_mult,
                     "last_node": str(rec.get("last_node") or ""),
                 })
 
