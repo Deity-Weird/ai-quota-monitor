@@ -18,17 +18,20 @@
 - **Clash Party / Mihomo 软件级代理流量监控（可自定义开关）**
   - 自动连接本机 Clash Party 命名管道（或自定义 Mihomo 控制器），**自动排除直连（DIRECT）**，通过 Win32 TCP 端口反查精确识别每个走代理的软件（**反重力、Codex、Git、浏览器、Python、Node.js** 等）。
   - 自动识别代理节点倍率（如 `3x`、`2x`、`0.1倍`），同时展示**实际流量**与**按倍率折算的机场扣费流量**，并按消耗排行，一眼找出偷跑流量的软件。
-- **Token 消耗统计与每日消耗趋势**
-  - **Codex**：自动解析 `~/.codex/sessions/YYYY/MM/DD/*.jsonl`，实时汇总今日真实总 Token（输入 + 输出）。
-  - **DeepSeek**：自动记录今日余额消耗与估算 Token，并绘制迷你趋势折线。
+- **Token 消耗统计与 7 天 / 30 天用量柱状图**
+  - **Codex & 反重力 (Gemini / Claude)**：自动解析本地会话日志，实时汇总今日真实输入 / 输出 Token，并在卡片底部提供 **7 天 | 30 天**每日用量柱状图与累计消耗统计。
+  - **DeepSeek / 余额平台**：自动记录每日余额消耗与估算 Token，同样支持 7 天 / 30 天消耗趋势查看。
+- **Codex 多账号秒切 & 反重力一键切号**
+  - **Codex**：支持将多个账号（Plus / Pro / 小号）保存为本地槽位一键秒切，切号前自动回写刷新令牌防止失活；槽位保存在本机 `accounts/` 目录（已加入 `.gitignore`，绝不上传）。
+  - **反重力 (Antigravity)**：主界面与设置页直接显示当前登录邮箱，支持一键调起官方 `agy logout && agy login` 切换 Google 账号。
+- **扩展平台 & 多账号 / 多 Key 并排监控**
+  - 支持在设置中自由开关展示卡片，除 DeepSeek / Codex / Gemini / Claude 外，还支持 **OpenRouter**、**硅基流动 (SiliconFlow)**、**One API / New API 中转站**，以及添加多个工作号 / 备用号 Key 并排监控。
 - **低余额 / 低额度 & 额度重置系统通知**
   - 余额低于阈值（默认 `¥5`）或剩余额度低于阈值（默认 `15%`）时发送 Windows 通知；5 小时窗口重置回血时自动提醒。
 - **全局快捷键 & HUD 点击穿透**
   - `Alt + Q`：全局显示 / 隐藏悬浮窗
   - `Alt + Shift + Q`：切换精简悬浮条
   - `Alt + T`：切换半透明 HUD 鼠标点击穿透模式（完全不挡背后代码点击）
-- **扩展平台 & 卡片自由开关**
-  - 支持在设置中自由开关展示卡片，除 DeepSeek / Codex / Gemini / Claude 外，还支持 **OpenRouter**、**硅基流动 (SiliconFlow)** 与 **One API / New API 中转站**。
 - **GitHub Actions 自动打包单文件 `.exe`**
   - 仓库内置 `.github/workflows/release.yml`，推送 `v*` 标签或手动触发即可在云端自动打包免 Python 的单文件 `AI-Quota-Monitor.exe` 并发布到 Releases。
 - **仿 QQ 贴边自动收起与滑出**
@@ -105,8 +108,14 @@ python -m venv .venv
 ```text
 ai-quota-monitor/
 ├── main.py              # 程序入口（高 DPI 适配 + 单实例互斥锁）
-├── ui.py                # Win11 暗色悬浮窗、精简条、前台自动显隐、设置向导与系统托盘
-├── providers.py         # DeepSeek / Codex / Antigravity (Gemini & Claude) 数据拉取
+├── web_ui.py            # Win11 原生 WebView2 悬浮窗主机、贴边吸附、前台显隐与系统托盘
+├── web/index.html       # 极简风格前端界面（多平台卡片、环形图、历史柱状图、快捷切号）
+├── providers.py         # DeepSeek / Codex / Antigravity / OpenRouter / 硅基流动 / OneAPI 拉取
+├── history.py           # 本地 7天 / 30天 Token 统计与余额消费历史引擎
+├── account_switcher.py  # Codex 本地多账号槽位秒切 & 反重力官方一键切号模块
+├── traffic_monitor.py   # Clash Party / Mihomo 软件级代理流量监控（可选开关）
+├── hotkeys.py           # Win32 全局快捷键注册（Alt+Q / Alt+Shift+Q / Alt+T）
+├── ui.py                # 经典 Tkinter 备用界面
 ├── config.py            # 本地配置读写（保存于 config.json，已被 .gitignore 忽略）
 ├── config.example.json  # 纯净配置模板（不含任何密钥）
 ├── setup_helper.py      # 本机凭证自动扫描 & 官方安装/登录向导

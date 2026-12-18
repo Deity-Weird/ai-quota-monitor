@@ -27,6 +27,15 @@ from PIL import Image
 import pystray
 import webview
 
+from account_switcher import (
+    delete_codex_slot,
+    get_antigravity_account_info,
+    launch_antigravity_switch_login,
+    launch_codex_new_login,
+    list_codex_accounts,
+    save_current_codex_slot,
+    switch_codex_slot,
+)
 from config import AppConfig, load_config, save_config
 from hotkeys import (
     GlobalHotkeyManager,
@@ -288,6 +297,26 @@ class QuotaWebApp:
         self._traffic = ProxyTrafficMonitor(self.cfg.clash_controller_url, self.cfg.clash_controller_secret)
         self._traffic.configure(self.cfg.traffic_monitor_enabled, self.cfg.clash_controller_url, self.cfg.clash_controller_secret)
 
+        # Cached Antigravity signed-in account info (avoid blocking get_state)
+        self._agy_account: dict = {"installed": True, "signed_in": False, "email": "", "detail": "检测中..."}
+
+    # ---------- Account Switcher Helpers ----------
+    def _codex_auth_path(self) -> Path:
+        return Path(self.cfg.codex_auth_path).expanduser()
+
+    def _get_accounts_snapshot(self) -> dict:
+        return {
+            "codex": list_codex_accounts(self._codex_auth_path()),
+            "antigravity": dict(self._agy_account),
+        }
+
+    def _refresh_agy_account_async(self) -> None:
+        def _worker():
+            self._agy_account = get_antigravity_account_info()
+            self._push_state()
+
+        threading.Thread(target=_worker, daemon=True).start()
+
     # ---------- JS Bridge API ----------
     def get_state(self) -> dict:
         return {
@@ -300,6 +329,7 @@ class QuotaWebApp:
             "click_through": self.cfg.click_through,
             "docked_edge": self._docked_edge,
             "traffic": self._traffic.get_summary(),
+            "accounts": self._get_accounts_snapshot(),
         }
 
     def _push_state(self) -> None:
@@ -492,6 +522,40 @@ class QuotaWebApp:
         launch_antigravity_setup()
         return {"ok": True}
 
+    def refresh_accounts(self) -> dict:
+        self._agy_account = get_antigravity_account_info()
+        self._push_state()
+        return {"ok": True, "accounts": self._get_accounts_snapshot()}
+
+    def save_codex_account(self, label: str = "") -> dict:
+        res = save_current_codex_slot(self._codex_auth_path(), label=label)
+        self._push_state()
+        return res
+
+    def switch_codex_account(self, slot_id: str) -> dict:
+        res = switch_codex_slot(self._codex_auth_path(), slot_id=slot_id)
+        if res.get("ok"):
+            if (self.cfg.codex_access_token or "").strip() or (self.cfg.codex_account_id or "").strip():
+                self.cfg.codex_access_token = ""
+                self.cfg.codex_account_id = ""
+                save_config(self.cfg)
+            self.trigger_refresh()
+        self._push_state()
+        return res
+
+    def delete_codex_account(self, slot_id: str) -> dict:
+        res = delete_codex_slot(self._codex_auth_path(), slot_id=slot_id)
+        self._push_state()
+        return res
+
+    def login_new_codex_account(self) -> dict:
+        res = launch_codex_new_login(self._codex_auth_path())
+        self._push_state()
+        return res
+
+    def switch_antigravity_account(self) -> dict:
+        return launch_antigravity_switch_login()
+
     def check_update(self) -> dict:
         try:
             has_upd, local_sha, remote_sha, msg = check_for_update()
@@ -524,6 +588,10 @@ class QuotaWebApp:
                 results = fetch_enabled(self.cfg)
             except Exception:
                 results = self.statuses
+            try:
+                self._agy_account = get_antigravity_account_info()
+            except Exception:
+                pass
             prev_by_key = {s.key: s for s in self.statuses}
             merged: List[ProviderStatus] = []
             for st in results:
@@ -796,11 +864,12 @@ class QuotaWebApp:
             self._refresh_dock_state_from_pos()
         self._push_state()
 
-    def _open_settings_from_tray(self) -> None:
+    def _open_settings_from_tray(self, tab: str = "tokens") -> None:
         self.show_window(activate=True)
         if self._window:
             try:
-                self._window.evaluate_js("window.openSettingsModal && window.openSettingsModal()")
+                tab_arg = json.dumps(tab)
+                self._window.evaluate_js(f"window.openSettingsModal && window.openSettingsModal({tab_arg})")
             except Exception:
                 pass
 
@@ -830,7 +899,8 @@ class QuotaWebApp:
             ),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("立即刷新", lambda: self.trigger_refresh()),
-            pystray.MenuItem("设置 / 令牌与更新...", lambda: self._open_settings_from_tray()),
+            pystray.MenuItem("快速切换账号...", lambda: self._open_settings_from_tray("accounts")),
+            pystray.MenuItem("设置 / 令牌与更新...", lambda: self._open_settings_from_tray("tokens")),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("退出", lambda: self.quit_app()),
         )
@@ -861,6 +931,7 @@ class QuotaWebApp:
                     self._docked_edge = "top"
 
         self._push_state()
+        self._refresh_agy_account_async()
         self.trigger_refresh()
         threading.Thread(target=self._background_loop, daemon=True).start()
 

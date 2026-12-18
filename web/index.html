@@ -793,7 +793,7 @@
 
   .settings-tabs {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     gap: 4px;
     margin: 2px 16px 10px 16px;
     padding: 3px;
@@ -804,11 +804,11 @@
   .tab-btn {
     border: none;
     border-radius: 8px;
-    padding: 6px 8px;
+    padding: 6px 4px;
     background: transparent;
     color: var(--text-secondary);
     font-family: var(--font-sans);
-    font-size: 12px;
+    font-size: 11.5px;
     font-weight: 600;
     cursor: pointer;
     transition: all 0.14s ease;
@@ -945,6 +945,151 @@
   .hotkey-list { display: flex; flex-direction: column; gap: 5px; font-size: 11.5px; color: var(--text-secondary); }
   .hotkey-item { display: flex; justify-content: space-between; align-items: center; }
 
+  /* ===== QUICK ACCOUNT BAR & SLOTS ===== */
+  .acct-bar-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .acct-bar {
+    padding: 7px 11px;
+    border-radius: 11px;
+    background: var(--bg-card);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .acct-bar-left {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .acct-bar-label {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .acct-plan-pill {
+    font-size: 9.5px;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 5px;
+    background: rgba(16, 185, 129, 0.14);
+    color: #059669;
+    flex-shrink: 0;
+  }
+
+  .acct-bar-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .acct-pill-btn {
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-base);
+    color: var(--text-primary);
+    border-radius: 7px;
+    padding: 3px 8px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.14s ease;
+  }
+  .acct-pill-btn:hover { background: var(--bg-card-active); }
+  .acct-pill-btn.danger { color: #EF4444; border-color: rgba(239, 68, 68, 0.3); }
+
+  .acct-quick-list {
+    padding: 6px;
+    border-radius: 11px;
+    background: var(--bg-card);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .acct-quick-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 8px;
+    border-radius: 8px;
+    font-size: 11.5px;
+    cursor: pointer;
+    transition: background 0.14s ease;
+    gap: 8px;
+  }
+  .acct-quick-item:hover { background: var(--bg-card-hover); }
+  .acct-quick-item.active { background: var(--bg-card-active); font-weight: 600; }
+
+  .slot-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: var(--bg-base);
+    border: 1px solid var(--border-subtle);
+    gap: 8px;
+  }
+
+  .slot-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .slot-title-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-primary);
+  }
+
+  .slot-sub {
+    font-size: 10.5px;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .slot-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .toast-tip {
+    font-size: 11px;
+    line-height: 1.5;
+    padding: 7px 10px;
+    border-radius: 9px;
+    background: rgba(0, 122, 255, 0.1);
+    color: #007AFF;
+    border: 1px solid rgba(0, 122, 255, 0.22);
+  }
+
+  .toast-tip.err {
+    background: rgba(239, 68, 68, 0.1);
+    color: #EF4444;
+    border-color: rgba(239, 68, 68, 0.22);
+  }
+
   .settings-footer {
     padding: 10px 16px 12px 16px;
     border-top: 1px solid var(--divider);
@@ -979,6 +1124,7 @@ const ICONS = {
   expand: `<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/></svg>`,
   close: `<svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`,
   eye: `<svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`,
+  switchUser: `<svg viewBox="0 0 24 24"><path d="M16 3l4 4-4 4"/><path d="M20 7H9a4 4 0 0 0-4 4"/><path d="M8 21l-4-4 4-4"/><path d="M4 17h11a4 4 0 0 0 4-4"/></svg>`,
 };
 
 let appState = null;
@@ -988,6 +1134,12 @@ let settingsOpen = false;
 let settingsTab = 'tokens';
 let draftCfg = null;
 let newAcct = { provider_type: 'deepseek', label: '', api_key: '', base_url: '' };
+let codexSlotLabel = '';
+let codexQuickOpen = false;
+let confirmAgyQuick = false;
+let confirmAgySettings = false;
+let confirmDeleteSlotId = '';
+let acctTip = null; // { text, err }
 let scanOutput = '点击「自动扫描本机凭证」查找 Codex auth.json 与反重力 (agy) 环境。';
 let updateInfo = null;
 let lastSized = { w: 0, h: 0 };
@@ -1244,11 +1396,12 @@ function renderFull() {
           ${appState.click_through ? `<span class="hud-pill">穿透</span>` : ''}
         </div>
         <div class="header-actions">
+          <button class="icon-btn" title="快速切换 Codex / 反重力账号" onclick="openSettingsModal('accounts')">${ICONS.switchUser}</button>
           <button class="icon-btn" title="切换浅色/深色外观" onclick="act('toggle_theme')">${ICONS.sunMoon}</button>
           <button class="icon-btn ${cfg.always_on_top ? 'active' : ''}" title="固定置顶" onclick="act('toggle_topmost')">${ICONS.pin}</button>
           <button class="icon-btn" title="精简悬浮条 (Alt+Shift+Q)" onclick="act('toggle_compact')">${ICONS.minimize}</button>
           <button class="icon-btn ${refreshing ? 'spin' : ''}" title="立即刷新" onclick="act('refresh')">${ICONS.refresh}</button>
-          <button class="icon-btn" title="设置 / 令牌与更新" onclick="openSettingsModal()">${ICONS.dots}</button>
+          <button class="icon-btn" title="设置 / 令牌与更新" onclick="openSettingsModal('tokens')">${ICONS.dots}</button>
         </div>
       </div>
       <div class="content">
@@ -1332,16 +1485,18 @@ function renderFull() {
         ${appState.click_through ? `<span class="hud-pill">穿透</span>` : ''}
       </div>
       <div class="header-actions">
+        <button class="icon-btn" title="快速切换 Codex / 反重力账号" onclick="openSettingsModal('accounts')">${ICONS.switchUser}</button>
         <button class="icon-btn" title="切换浅色/深色外观" onclick="act('toggle_theme')">${ICONS.sunMoon}</button>
         <button class="icon-btn ${cfg.always_on_top ? 'active' : ''}" title="固定置顶" onclick="act('toggle_topmost')">${ICONS.pin}</button>
         <button class="icon-btn" title="精简悬浮条 (Alt+Shift+Q)" onclick="act('toggle_compact')">${ICONS.minimize}</button>
         <button class="icon-btn ${refreshing ? 'spin' : ''}" title="立即刷新" onclick="act('refresh')">${ICONS.refresh}</button>
-        <button class="icon-btn" title="设置 / 令牌与更新" onclick="openSettingsModal()">${ICONS.dots}</button>
+        <button class="icon-btn" title="设置 / 令牌与更新" onclick="openSettingsModal('tokens')">${ICONS.dots}</button>
       </div>
     </div>
 
     <div class="content">
       <div class="switcher-grid">${switcherHtml}</div>
+      ${renderQuickAccountBar(active.key, appState.accounts || {})}
       ${heroHtml}
       <div class="soft-card">${snapRows}</div>
       <div class="soft-card">
@@ -1437,12 +1592,152 @@ function switchRow(title, sub, key) {
   </div>`;
 }
 
+function renderQuickAccountBar(activeKey, accounts) {
+  if (activeKey === 'codex') {
+    const cx = accounts.codex || {};
+    const cur = cx.current || {};
+    const slots = cx.slots || [];
+    const activeSlot = slots.find(s => s.is_active);
+    const displayName = activeSlot
+      ? activeSlot.label
+      : (cur.email || (cur.has_token ? '当前 Codex 账号' : '未登录 Codex'));
+    const planTag = cur.plan ? `<span class="acct-plan-pill">${esc(cur.plan)}</span>` : '';
+
+    let quickDrop = '';
+    if (codexQuickOpen && slots.length >= 2) {
+      quickDrop = `<div class="acct-quick-list">
+        ${slots.map(s => `
+          <div class="acct-quick-item ${s.is_active ? 'active' : ''}" onclick="${s.is_active ? 'toggleCodexQuick()' : `doQuickSwitchCodex('${s.id}')`}">
+            <span style="display:inline-flex;align-items:center;gap:6px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
+              <span class="dot ${s.is_active ? 'ok' : 'idle'}"></span>
+              <span>${esc(s.label)}</span>
+              ${s.email && s.label !== s.email ? `<span style="color:var(--text-muted);font-size:10.5px">${esc(s.email)}</span>` : ''}
+            </span>
+            <span style="font-size:10.5px;color:${s.is_active ? '#059669' : '#007AFF'};flex-shrink:0">${s.is_active ? '当前' : '切换'}</span>
+          </div>`).join('')}
+      </div>`;
+    }
+
+    return `<div class="acct-bar-wrap">
+      <div class="acct-bar">
+        <div class="acct-bar-left" title="${esc(cur.email || '')}">
+          <span class="dot ${cur.has_token ? 'ok' : 'idle'}"></span>
+          <span class="acct-bar-label">${esc(displayName)}</span>
+          ${planTag}
+        </div>
+        <div class="acct-bar-actions">
+          ${slots.length >= 2 ? `<button type="button" class="acct-pill-btn" onclick="toggleCodexQuick()">${codexQuickOpen ? '收起 ▴' : '切换 ▾'}</button>` : ''}
+          <button type="button" class="acct-pill-btn" onclick="openSettingsModal('accounts')">${slots.length >= 2 ? '管理' : '保存 / 切号'}</button>
+        </div>
+      </div>
+      ${quickDrop}
+    </div>`;
+  }
+
+  if (activeKey === 'gemini' || activeKey === 'claude') {
+    const agy = accounts.antigravity || {};
+    const label = agy.signed_in
+      ? (agy.email || '已登录反重力')
+      : (agy.installed ? '未登录反重力' : '未安装 agy CLI');
+
+    const actionsHtml = !agy.installed
+      ? `<button type="button" class="acct-pill-btn" onclick="openSettingsModal('tokens')">安装</button>`
+      : (confirmAgyQuick
+          ? `<span style="font-size:10.5px;color:var(--text-secondary)">中断对话?</span>
+             <button type="button" class="acct-pill-btn danger" onclick="doSwitchAgy(true)">确认</button>
+             <button type="button" class="acct-pill-btn" onclick="confirmAgyQuick=false;render()">取消</button>`
+          : `<button type="button" class="acct-pill-btn" onclick="confirmAgyQuick=true;render()">切换账号</button>`);
+
+    return `<div class="acct-bar-wrap">
+      <div class="acct-bar">
+        <div class="acct-bar-left" title="${esc(agy.detail || '')}">
+          <span class="dot ${agy.signed_in ? 'ok' : 'idle'}"></span>
+          <span class="acct-bar-label">${esc(label)}</span>
+        </div>
+        <div class="acct-bar-actions">${actionsHtml}</div>
+      </div>
+    </div>`;
+  }
+
+  return '';
+}
+
 function renderSettings() {
   const allProvs = (appState && appState.all_providers) || [];
   const enabled = new Set(draftCfg.enabled_providers || []);
+  const accounts = (appState && appState.accounts) || {};
   let body = '';
 
-  if (settingsTab === 'tokens') {
+  if (settingsTab === 'accounts') {
+    const cx = accounts.codex || {};
+    const cur = cx.current || {};
+    const slots = cx.slots || [];
+    const agy = accounts.antigravity || {};
+
+    const curLine = cur.has_token
+      ? `当前已登录：${cur.email || '未知邮箱'}${cur.plan ? ' · ' + cur.plan : ''}\n凭证路径：${cur.path || ''}`
+      : '当前未检测到有效的 Codex 登录凭证（~/.codex/auth.json）。';
+
+    const slotsHtml = slots.length
+      ? slots.map(s => `
+          <div class="slot-row">
+            <div class="slot-info">
+              <div class="slot-title-row">
+                <span class="dot ${s.is_active ? 'ok' : 'idle'}"></span>
+                <span>${esc(s.label)}</span>
+                ${s.plan ? `<span class="acct-plan-pill">${esc(s.plan)}</span>` : ''}
+              </div>
+              <div class="slot-sub">${esc(s.email || '未读取到邮箱')}${s.saved_at ? ' · ' + esc(s.saved_at) : ''}</div>
+            </div>
+            <div class="slot-actions">
+              ${s.is_active
+                ? `<span style="font-size:11px;font-weight:600;color:#059669">使用中</span>`
+                : `<button type="button" class="btn primary" style="padding:4px 10px" onclick="doSwitchCodexSlot('${s.id}')">切换</button>`}
+              ${confirmDeleteSlotId === s.id
+                ? `<button type="button" class="btn" style="padding:4px 8px;color:#EF4444;border-color:rgba(239,68,68,0.4)" onclick="doDeleteCodexSlot('${s.id}')">确认删</button>
+                   <button type="button" class="btn" style="padding:4px 8px" onclick="confirmDeleteSlotId='';render()">取消</button>`
+                : `<button type="button" class="mini-link-btn" style="color:#EF4444" onclick="confirmDeleteSlotId='${s.id}';render()">删除</button>`}
+            </div>
+          </div>`).join('')
+      : `<div class="switch-sub">暂无已保存槽位。先点下方「保存当前账号」把主号存好，再点「登录新账号」即可实现秒切。</div>`;
+
+    const agyLine = agy.installed
+      ? (agy.signed_in
+          ? `当前账号：${agy.email || '已登录'}\n状态：${agy.detail || '已就绪'}`
+          : `当前未登录反重力账号\n状态：${agy.detail || '待登录'}`)
+      : '未检测到 Antigravity CLI (agy)，请先在「令牌与平台」安装。';
+
+    body = `
+      ${acctTip ? `<div class="toast-tip ${acctTip.err ? 'err' : ''}">${esc(acctTip.text)}</div>` : ''}
+      <div class="panel">
+        <div class="panel-title">Codex 多账号秒切（本地槽位）</div>
+        <div class="scan-box">${esc(curLine)}</div>
+        <div class="input-wrap">
+          <input class="input" type="text" value="${esc(codexSlotLabel)}" placeholder="槽位别名（留空自动取邮箱前缀）" oninput="codexSlotLabel=this.value" />
+        </div>
+        <div class="wizard-btns">
+          <button type="button" class="btn primary" onclick="doSaveCodexSlot()">保存当前账号</button>
+          <button type="button" class="btn" onclick="doLoginNewCodex()">登录新账号</button>
+          <button type="button" class="btn" onclick="doRefreshAccounts()">刷新列表</button>
+        </div>
+        ${slotsHtml}
+        <div class="switch-sub">隐私与生效说明：槽位仅保存在本机 accounts/ 目录（已加入 .gitignore，绝不上传）；切号会先自动备份/同步当前号的刷新令牌；若 Codex 窗口已打开，切完后请重开对话或重启客户端生效。</div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">反重力 (Antigravity) 一键切换账号</div>
+        <div class="scan-box">${esc(agyLine)}</div>
+        <div class="wizard-btns">
+          <button type="button" class="btn" onclick="doRefreshAccounts()">刷新状态</button>
+          ${!agy.installed ? `<button type="button" class="btn primary" onclick="setTab('tokens')">前往安装 agy</button>` : (
+            confirmAgySettings
+              ? `<button type="button" class="btn primary" style="background:#EF4444;border-color:#EF4444" onclick="doSwitchAgy(false)">确认登出并重登</button>
+                 <button type="button" class="btn" onclick="confirmAgySettings=false;render()">取消</button>`
+              : `<button type="button" class="btn primary" onclick="confirmAgySettings=true;render()">切换反重力账号</button>`
+          )}
+        </div>
+        <div class="switch-sub">通过官方 agy logout && agy login 拉起浏览器切换 Google 账号（会中断当前反重力对话，安全不修改客户端加密存储）。</div>
+      </div>`;
+  } else if (settingsTab === 'tokens') {
     const chips = allProvs.map(p =>
       `<button type="button" class="chip ${enabled.has(p.key) ? 'on' : ''}" onclick="toggleProvider('${p.key}')">${esc(p.name)}</button>`
     ).join('');
@@ -1582,6 +1877,7 @@ function renderSettings() {
       </div>
     </div>
     <div class="settings-tabs">
+      <button class="tab-btn ${settingsTab === 'accounts' ? 'active' : ''}" onclick="setTab('accounts')">账号切换</button>
       <button class="tab-btn ${settingsTab === 'tokens' ? 'active' : ''}" onclick="setTab('tokens')">令牌与平台</button>
       <button class="tab-btn ${settingsTab === 'display' ? 'active' : ''}" onclick="setTab('display')">显示与提醒</button>
       <button class="tab-btn ${settingsTab === 'about' ? 'active' : ''}" onclick="setTab('about')">更新与关于</button>
@@ -1620,6 +1916,105 @@ function updateCountdown() {
 
 function selectProvider(key) {
   selectedKey = key;
+  codexQuickOpen = false;
+  confirmAgyQuick = false;
+  render();
+}
+
+function toggleCodexQuick() {
+  codexQuickOpen = !codexQuickOpen;
+  render();
+}
+
+async function doQuickSwitchCodex(slotId) {
+  const a = api();
+  if (!a) return;
+  codexQuickOpen = false;
+  const res = await a.switch_codex_account(slotId);
+  if (res && !res.ok) {
+    acctTip = { text: res.error || '切换失败', err: true };
+    openSettingsModal('accounts');
+  } else {
+    render();
+  }
+}
+
+async function doRefreshAccounts() {
+  const a = api();
+  if (!a) return;
+  const res = await a.refresh_accounts();
+  if (res && res.accounts && appState) {
+    appState.accounts = res.accounts;
+  }
+  acctTip = { text: '已刷新当前 Codex 与反重力账号状态', err: false };
+  render();
+}
+
+async function doSaveCodexSlot() {
+  const a = api();
+  if (!a) return;
+  const res = await a.save_codex_account(codexSlotLabel);
+  if (res && res.data && appState && appState.accounts) {
+    appState.accounts.codex = res.data;
+  }
+  if (res && res.ok) {
+    codexSlotLabel = '';
+    acctTip = { text: res.message || '已保存当前账号', err: false };
+  } else {
+    acctTip = { text: (res && res.error) || '保存失败', err: true };
+  }
+  render();
+}
+
+async function doSwitchCodexSlot(slotId) {
+  const a = api();
+  if (!a) return;
+  confirmDeleteSlotId = '';
+  const res = await a.switch_codex_account(slotId);
+  if (res && res.data && appState && appState.accounts) {
+    appState.accounts.codex = res.data;
+  }
+  acctTip = res && res.ok
+    ? { text: res.message || '已切换账号', err: false }
+    : { text: (res && res.error) || '切换失败', err: true };
+  render();
+}
+
+async function doDeleteCodexSlot(slotId) {
+  const a = api();
+  if (!a) return;
+  confirmDeleteSlotId = '';
+  const res = await a.delete_codex_account(slotId);
+  if (res && res.data && appState && appState.accounts) {
+    appState.accounts.codex = res.data;
+  }
+  acctTip = { text: (res && res.message) || '槽位已移除', err: false };
+  render();
+}
+
+async function doLoginNewCodex() {
+  const a = api();
+  if (!a) return;
+  const res = await a.login_new_codex_account();
+  if (res && res.data && appState && appState.accounts) {
+    appState.accounts.codex = res.data;
+  }
+  acctTip = { text: (res && res.message) || '已打开登录窗口', err: false };
+  render();
+}
+
+async function doSwitchAgy(fromQuickBar) {
+  const a = api();
+  if (!a) return;
+  confirmAgyQuick = false;
+  confirmAgySettings = false;
+  const res = await a.switch_antigravity_account();
+  if (res && res.ok) {
+    acctTip = { text: res.message || '已启动反重力切换窗口', err: false };
+  } else {
+    acctTip = { text: (res && res.error) || '启动失败', err: true };
+    if (fromQuickBar) openSettingsModal('accounts');
+  }
   render();
 }
 
@@ -1713,13 +2108,26 @@ async function doCheckUpdate() {
   render();
 }
 
-window.openSettingsModal = function () {
+window.openSettingsModal = function (tab = 'tokens') {
   if (!appState) return;
   draftCfg = JSON.parse(JSON.stringify(appState.config || {}));
-  settingsTab = 'tokens';
+  settingsTab = tab || 'tokens';
   settingsOpen = true;
+  confirmAgyQuick = false;
+  confirmAgySettings = false;
+  confirmDeleteSlotId = '';
   const a = api();
-  if (a) a.set_settings_open(true);
+  if (a) {
+    a.set_settings_open(true);
+    if (settingsTab === 'accounts' && typeof a.refresh_accounts === 'function') {
+      a.refresh_accounts().then(res => {
+        if (res && res.accounts && appState) {
+          appState.accounts = res.accounts;
+          if (settingsOpen && settingsTab === 'accounts') render();
+        }
+      });
+    }
+  }
   render();
 };
 
@@ -1756,7 +2164,7 @@ window.addEventListener('pywebviewready', async () => {
 // Full-surface silky 120Hz Win32 dragging (everywhere except interactive controls)
 document.addEventListener('mousedown', (e) => {
   if (e.button !== 0) return;
-  const interactive = e.target.closest('button, input, textarea, select, a, label, .acc-card, .snap-row, .chip, .tab-btn, .switch, .icon-btn');
+  const interactive = e.target.closest('button, input, textarea, select, a, label, .acc-card, .snap-row, .chip, .tab-btn, .switch, .icon-btn, .acct-bar, .acct-quick-list, .slot-row');
   if (interactive) return;
   const a = api();
   if (a && typeof a.start_native_drag === 'function') {

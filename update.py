@@ -29,7 +29,7 @@ GITHUB_ATOM_URL = f"https://github.com/{GITHUB_REPO}/commits/{GITHUB_BRANCH}.ato
 GITHUB_API_COMMIT = f"https://api.github.com/repos/{GITHUB_REPO}/commits/{GITHUB_BRANCH}"
 GITHUB_ZIP_URL = f"https://github.com/{GITHUB_REPO}/archive/refs/heads/{GITHUB_BRANCH}.zip"
 
-PROTECTED_NAMES = {"config.json", "history.json", ".venv", ".git", "__pycache__", ".version_sha"}
+PROTECTED_NAMES = {"config.json", "history.json", "traffic_history.json", "accounts", ".venv", ".git", "__pycache__", ".version_sha"}
 
 
 def _http_get_bytes(url: str, headers: dict, timeout: int = 20, retries: int = 3) -> bytes:
