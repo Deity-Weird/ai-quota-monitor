@@ -43,6 +43,7 @@ from hotkeys import (
     HK_TOGGLE_COMPACT,
     HK_TOGGLE_SHOW,
 )
+from proc_utils import hidden_subprocess_kwargs, is_fullscreen_app_active
 from providers import ProviderStatus, fetch_enabled
 from setup_helper import (
     launch_antigravity_setup,
@@ -299,6 +300,10 @@ class QuotaWebApp:
 
         # Cached Antigravity signed-in account info (avoid blocking get_state)
         self._agy_account: dict = {"installed": True, "signed_in": False, "email": "", "detail": "检测中..."}
+        self._last_agy_acct_ts: float = 0.0
+        self._stale_while_hidden: bool = False
+        self._last_fullscreen_check: float = 0.0
+        self._is_fullscreen: bool = False
 
     # ---------- Account Switcher Helpers ----------
     def _codex_auth_path(self) -> Path:
@@ -313,6 +318,7 @@ class QuotaWebApp:
     def _refresh_agy_account_async(self) -> None:
         def _worker():
             self._agy_account = get_antigravity_account_info()
+            self._last_agy_acct_ts = time.time()
             self._push_state()
 
         threading.Thread(target=_worker, daemon=True).start()
@@ -524,6 +530,7 @@ class QuotaWebApp:
 
     def refresh_accounts(self) -> dict:
         self._agy_account = get_antigravity_account_info()
+        self._last_agy_acct_ts = time.time()
         self._push_state()
         return {"ok": True, "accounts": self._get_accounts_snapshot()}
 
@@ -572,8 +579,7 @@ class QuotaWebApp:
     def run_update(self) -> dict:
         py = APP_DIR / ".venv" / "Scripts" / "pythonw.exe"
         exe = str(py if py.is_file() else sys.executable)
-        creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000) if sys.platform == "win32" else 0
-        subprocess.Popen([exe, str(APP_DIR / "update.py")], cwd=str(APP_DIR), creationflags=creationflags)
+        subprocess.Popen([exe, str(APP_DIR / "update.py")], cwd=str(APP_DIR), **hidden_subprocess_kwargs())
         return {"ok": True}
 
     # ---------- Refresh & Notifications ----------
@@ -588,10 +594,13 @@ class QuotaWebApp:
                 results = fetch_enabled(self.cfg)
             except Exception:
                 results = self.statuses
-            try:
-                self._agy_account = get_antigravity_account_info()
-            except Exception:
-                pass
+            now_t = time.time()
+            if (now_t - self._last_agy_acct_ts >= 600.0) or not self._agy_account.get("email"):
+                try:
+                    self._agy_account = get_antigravity_account_info()
+                    self._last_agy_acct_ts = time.time()
+                except Exception:
+                    pass
             prev_by_key = {s.key: s for s in self.statuses}
             merged: List[ProviderStatus] = []
             for st in results:
@@ -615,7 +624,7 @@ class QuotaWebApp:
         threading.Thread(target=_worker, daemon=True).start()
 
     def _check_notifications(self, statuses: List[ProviderStatus]) -> None:
-        if not self.cfg.notify_enabled or not self._tray_icon:
+        if not self.cfg.notify_enabled or not self._tray_icon or self._is_fullscreen:
             return
         now = time.time()
         cooldown = 1800  # 30 min per provider
@@ -682,11 +691,16 @@ class QuotaWebApp:
         insert_after = HWND_TOPMOST if self.cfg.always_on_top else HWND_NOTOPMOST
         flags = SWP_NOMOVE | SWP_NOSIZE | (0 if activate else SWP_NOACTIVATE) | SWP_SHOWWINDOW
         user32.SetWindowPos(self._hwnd, insert_after, 0, 0, 0, 0, flags)
+        self._traffic.set_ui_active(True)
+        if self._stale_while_hidden or (time.time() - self._last_updated >= self.cfg.refresh_interval_sec):
+            self._stale_while_hidden = False
+            self.trigger_refresh()
 
     def hide_window(self, manual: bool = True) -> None:
         if manual:
             self._manual_hidden = True
         self._visible = False
+        self._traffic.set_ui_active(False)
         if self._hwnd:
             ctypes.windll.user32.ShowWindowAsync(self._hwnd, SW_HIDE)
 
@@ -771,12 +785,22 @@ class QuotaWebApp:
         while not self._stop_event.is_set():
             now = time.time()
 
-            # 1. Auto-refresh timer
-            if not self._refreshing and self._next_refresh_at > 0 and now >= self._next_refresh_at:
-                self.trigger_refresh()
+            # 0. Check fullscreen exclusive app state (~1s) to avoid background subprocesses & popups
+            if now - self._last_fullscreen_check >= 1.0:
+                self._last_fullscreen_check = now
+                self._is_fullscreen = is_fullscreen_app_active()
+            self._traffic.set_ui_active(self._visible and not self._is_fullscreen)
 
-            # 1b. Live push proxy traffic updates every 4s when visible & enabled
-            if self.cfg.traffic_monitor_enabled and self._visible and not self._settings_open and now - last_traffic_push >= 4.0:
+            # 1. Auto-refresh timer (paused when hidden or fullscreen; resumes immediately on show)
+            if not self._refreshing and self._next_refresh_at > 0 and now >= self._next_refresh_at:
+                if self._visible and not self._is_fullscreen:
+                    self._stale_while_hidden = False
+                    self.trigger_refresh()
+                else:
+                    self._stale_while_hidden = True
+
+            # 1b. Live push proxy traffic updates every 4s when visible, non-fullscreen & enabled
+            if self.cfg.traffic_monitor_enabled and self._visible and not self._is_fullscreen and not self._settings_open and now - last_traffic_push >= 4.0:
                 last_traffic_push = now
                 self._push_state()
 
@@ -785,7 +809,11 @@ class QuotaWebApp:
                 if now - last_fg_check >= 0.3:
                     last_fg_check = now
                     if self.cfg.auto_hide_by_foreground and not self._manual_hidden:
-                        if self._settings_open or self._is_target_foreground():
+                        if self._is_fullscreen and not self._settings_open:
+                            non_target_ticks += 1
+                            if self._visible:
+                                self.hide_window(manual=False)
+                        elif self._settings_open or self._is_target_foreground():
                             non_target_ticks = 0
                             if not self._visible:
                                 self.show_window(activate=False)

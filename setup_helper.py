@@ -9,6 +9,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
+from proc_utils import hidden_subprocess_kwargs
+
 
 @dataclass
 class ScanResult:
@@ -92,7 +94,6 @@ def scan_local_credentials() -> ScanResult:
     if agy:
         res.agy_exe_path = agy
         try:
-            creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000) if sys.platform == "win32" else 0
             p = subprocess.run(
                 [agy, "usage", "--json"],
                 capture_output=True,
@@ -100,7 +101,7 @@ def scan_local_credentials() -> ScanResult:
                 encoding="utf-8",
                 errors="replace",
                 timeout=15,
-                creationflags=creationflags,
+                **hidden_subprocess_kwargs(),
             )
             if p.returncode == 0 and "groups" in (p.stdout or ""):
                 res.agy_ready = True

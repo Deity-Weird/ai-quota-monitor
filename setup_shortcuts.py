@@ -5,6 +5,8 @@ import subprocess
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter
 
+from proc_utils import hidden_subprocess_kwargs
+
 APP_DIR = Path(__file__).resolve().parent
 ICO_PATH = APP_DIR / "app.ico"
 TRAY_PNG = APP_DIR / "tray.png"
@@ -150,7 +152,7 @@ $sc.IconLocation = "{icon},0"
 $sc.Description = "{desc}"
 $sc.Save()
 """
-    subprocess.run(["powershell", "-NoProfile", "-Command", ps], check=True)
+    subprocess.run(["powershell", "-NoProfile", "-Command", ps], check=True, **hidden_subprocess_kwargs())
     print(f"SHORTCUT_CREATED: {lnk_path}")
 
 
@@ -158,6 +160,7 @@ def _get_special_folder(name: str) -> Path:
     out = subprocess.check_output(
         ["powershell", "-NoProfile", "-Command", f"[Environment]::GetFolderPath('{name}')"],
         text=True,
+        **hidden_subprocess_kwargs(),
     ).strip()
     return Path(out)
 

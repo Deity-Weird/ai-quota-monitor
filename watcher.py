@@ -13,6 +13,8 @@ import time
 from pathlib import Path
 from typing import Set
 
+from proc_utils import hidden_subprocess_kwargs, is_fullscreen_app_active
+
 APP_DIR = Path(__file__).resolve().parent
 PYTHONW = APP_DIR / ".venv" / "Scripts" / "pythonw.exe"
 MAIN_SCRIPT = APP_DIR / "main.py"
@@ -83,15 +85,14 @@ def _is_app_running() -> bool:
 
 
 def _launch_app() -> None:
-    if _is_app_running():
+    if _is_app_running() or is_fullscreen_app_active():
         return
     exe = str(PYTHONW if PYTHONW.is_file() else sys.executable)
-    creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
     subprocess.Popen(
         [exe, str(MAIN_SCRIPT)],
         cwd=str(APP_DIR),
-        creationflags=creationflags,
         close_fds=True,
+        **hidden_subprocess_kwargs(),
     )
 
 

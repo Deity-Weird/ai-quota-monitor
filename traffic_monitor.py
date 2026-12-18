@@ -23,6 +23,8 @@ import threading
 import time
 from typing import Dict, List, Optional, Tuple
 
+from proc_utils import hidden_subprocess_kwargs
+
 APP_DIR = Path(__file__).resolve().parent
 TRAFFIC_FILE = APP_DIR / "traffic_history.json"
 
@@ -221,7 +223,6 @@ def _query_clash_party_db_today() -> Optional[List[dict]]:
         "process.stdout.write(JSON.stringify(rows));"
     )
     try:
-        creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
         p = subprocess.run(
             [node_exe, "-e", js, str(db_path), str(today_start_ms)],
             capture_output=True,
@@ -229,7 +230,7 @@ def _query_clash_party_db_today() -> Optional[List[dict]]:
             encoding="utf-8",
             errors="replace",
             timeout=6,
-            creationflags=creationflags,
+            **hidden_subprocess_kwargs(),
         )
         if p.returncode == 0 and p.stdout.strip().startswith("["):
             return json.loads(p.stdout)
@@ -298,6 +299,7 @@ class ProxyTrafficMonitor:
         self._last_sample_ts = 0.0
         self._up_speed = 0.0
         self._down_speed = 0.0
+        self._ui_active = True
 
         self._data = self._load_data()
 
@@ -331,6 +333,9 @@ class ProxyTrafficMonitor:
             self._stop_event.clear()
             self._thread = threading.Thread(target=self._loop, daemon=True)
             self._thread.start()
+
+    def set_ui_active(self, active: bool) -> None:
+        self._ui_active = bool(active)
 
     def reset_today(self) -> None:
         today = datetime.now().strftime("%Y-%m-%d")
@@ -389,8 +394,8 @@ class ProxyTrafficMonitor:
 
     def _poll_once(self) -> None:
         now = time.time()
-        # Every 6s, read Clash Party's own exact today database (00:00 -> now, zero missed traffic)
-        if not self.controller_url and (self._db_summary_apps is None or now - self._last_db_ts >= 6.0):
+        # Only spawn Node.js DB query when UI is visible and not in fullscreen exclusive mode
+        if self._ui_active and not self.controller_url and (self._db_summary_apps is None or now - self._last_db_ts >= 10.0):
             if self._refresh_from_clash_db():
                 self._last_db_ts = now
 
@@ -505,14 +510,15 @@ class ProxyTrafficMonitor:
 
     def _loop(self) -> None:
         while not self._stop_event.is_set():
-            if self._enabled:
+            active_now = self._ui_active
+            if self._enabled and active_now:
                 try:
                     self._poll_once()
                 except Exception as e:
                     with self._lock:
                         self._connected = False
                         self._last_error = str(e)[:80]
-            time.sleep(2.5)
+            time.sleep(2.5 if active_now else 6.0)
 
     def get_summary(self) -> dict:
         today = datetime.now().strftime("%Y-%m-%d")

@@ -14,6 +14,7 @@ from PIL import Image, ImageDraw
 import pystray
 
 from config import AppConfig, load_config, save_config
+from proc_utils import hidden_subprocess_kwargs
 from providers import ProviderStatus, QuotaBar, fetch_antigravity, fetch_codex, fetch_deepseek
 from setup_helper import (
     ScanResult,
@@ -1256,8 +1257,7 @@ class QuotaMonitorApp:
             py = os.path.join(app_dir, ".venv", "Scripts", "pythonw.exe")
             if not os.path.isfile(py):
                 py = sys.executable
-            creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000) if sys.platform == "win32" else 0
-            subprocess.Popen([py, os.path.join(app_dir, "update.py")], cwd=app_dir, creationflags=creationflags)
+            subprocess.Popen([py, os.path.join(app_dir, "update.py")], cwd=app_dir, **hidden_subprocess_kwargs())
 
     def _start_tray(self):
         menu = pystray.Menu(

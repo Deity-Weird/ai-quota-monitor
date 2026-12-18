@@ -11,6 +11,7 @@ import sys
 from typing import Dict, List, Optional
 import uuid
 
+from proc_utils import hidden_subprocess_kwargs
 from setup_helper import _open_powershell_script, find_agy_exe, find_codex_cli
 
 APP_DIR = Path(__file__).resolve().parent
@@ -357,7 +358,6 @@ def get_antigravity_account_info() -> dict:
         }
 
     try:
-        creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000) if sys.platform == "win32" else 0
         p = subprocess.run(
             [agy, "login", "--status"],
             capture_output=True,
@@ -365,7 +365,7 @@ def get_antigravity_account_info() -> dict:
             encoding="utf-8",
             errors="replace",
             timeout=10,
-            creationflags=creationflags,
+            **hidden_subprocess_kwargs(),
         )
         out = ((p.stdout or "") + "\n" + (p.stderr or "")).strip()
         first_line = next((ln.strip() for ln in out.splitlines() if ln.strip()), "")

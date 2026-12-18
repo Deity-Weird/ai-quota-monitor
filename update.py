@@ -18,6 +18,8 @@ import zipfile
 from pathlib import Path
 from typing import Tuple
 
+from proc_utils import hidden_subprocess_kwargs
+
 APP_DIR = Path(__file__).resolve().parent
 PYTHONW = APP_DIR / ".venv" / "Scripts" / "pythonw.exe"
 PIP_EXE = APP_DIR / ".venv" / "Scripts" / "pip.exe"
@@ -73,6 +75,7 @@ def get_local_sha() -> str:
                 cwd=str(APP_DIR),
                 text=True,
                 stderr=subprocess.DEVNULL,
+                **hidden_subprocess_kwargs(),
             ).strip()
             if out:
                 return out
@@ -157,25 +160,24 @@ def _stop_running_instances() -> None:
     )
     subprocess.run(
         ["powershell", "-NoProfile", "-Command", ps],
-        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000),
         check=False,
+        **hidden_subprocess_kwargs(),
     )
     time.sleep(0.5)
 
 
 def _restart_app() -> None:
     exe = str(PYTHONW if PYTHONW.is_file() else sys.executable)
-    creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000) if sys.platform == "win32" else 0
-    subprocess.Popen([exe, str(APP_DIR / "main.py")], cwd=str(APP_DIR), creationflags=creationflags, close_fds=True)
+    subprocess.Popen([exe, str(APP_DIR / "main.py")], cwd=str(APP_DIR), close_fds=True, **hidden_subprocess_kwargs())
     if (APP_DIR / "watcher.py").is_file():
-        subprocess.Popen([exe, str(APP_DIR / "watcher.py")], cwd=str(APP_DIR), creationflags=creationflags, close_fds=True)
+        subprocess.Popen([exe, str(APP_DIR / "watcher.py")], cwd=str(APP_DIR), close_fds=True, **hidden_subprocess_kwargs())
 
 
 def _update_via_git() -> bool:
     if not ((APP_DIR / ".git").exists() and shutil.which("git")):
         return False
-    subprocess.run(["git", "fetch", "origin", GITHUB_BRANCH], cwd=str(APP_DIR), check=True)
-    subprocess.run(["git", "reset", "--hard", f"origin/{GITHUB_BRANCH}"], cwd=str(APP_DIR), check=True)
+    subprocess.run(["git", "fetch", "origin", GITHUB_BRANCH], cwd=str(APP_DIR), check=True, **hidden_subprocess_kwargs())
+    subprocess.run(["git", "reset", "--hard", f"origin/{GITHUB_BRANCH}"], cwd=str(APP_DIR), check=True, **hidden_subprocess_kwargs())
     return True
 
 
@@ -234,7 +236,12 @@ def perform_update(restart: bool = True, force: bool = False) -> str:
     # Always ensure requirements are up to date (fast no-op if already satisfied)
     req_path = APP_DIR / "requirements.txt"
     if req_path.is_file() and PIP_EXE.is_file():
-        subprocess.run([str(PIP_EXE), "install", "--quiet", "-r", str(req_path)], cwd=str(APP_DIR), check=False)
+        subprocess.run(
+            [str(PIP_EXE), "install", "--quiet", "-r", str(req_path)],
+            cwd=str(APP_DIR),
+            check=False,
+            **hidden_subprocess_kwargs(),
+        )
 
     if restart:
         _restart_app()

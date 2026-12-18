@@ -14,6 +14,7 @@ from typing import List, Optional, Tuple
 import requests
 
 from config import AppConfig
+from proc_utils import hidden_subprocess_kwargs
 from history import (
     format_tokens,
     get_antigravity_daily_series,
@@ -884,7 +885,6 @@ def fetch_antigravity(cfg: AppConfig) -> Tuple[ProviderStatus, ProviderStatus]:
     agy = _find_agy_exe()
     if agy:
         try:
-            creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000) if sys.platform == "win32" else 0
             proc = subprocess.run(
                 [agy, "usage", "--json"],
                 capture_output=True,
@@ -892,7 +892,7 @@ def fetch_antigravity(cfg: AppConfig) -> Tuple[ProviderStatus, ProviderStatus]:
                 encoding="utf-8",
                 errors="replace",
                 timeout=AGY_TIMEOUT,
-                creationflags=creationflags,
+                **hidden_subprocess_kwargs(),
             )
             if proc.returncode == 0 and proc.stdout.strip():
                 # agy --json outputs a JSON object on stdout
